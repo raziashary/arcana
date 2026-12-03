@@ -2731,6 +2731,31 @@ fn main() {
     }
 
     #[test]
+    fn a_staging_tick_is_a_telemetry_event_naming_the_toolchain_and_the_call() {
+        let context = ToolContext {
+            session_id: "progress-session".into(),
+            working_dir: ".".into(),
+            call_id: "progress-call".into(),
+            run_id: None,
+            task_id: None,
+            permission_mode: crate::agent::permission::PermissionMode::Autonomous,
+            depth: 0,
+            agent_role: "worker-backend".into(),
+            run_token_budget: None,
+        };
+        let ((), events) = crate::observability::timing::capture_json_events(|| {
+            staging_progress("cargo", &context, 30);
+        });
+        let event = events
+            .iter()
+            .find(|event| event["fields"]["event_type"] == "toolchain_staging_progress")
+            .expect("a toolchain_staging_progress event");
+        assert_eq!(event["fields"]["toolchain"], "cargo");
+        assert_eq!(event["fields"]["call_id"], "progress-call");
+        assert_eq!(event["fields"]["elapsed_secs"], 30);
+    }
+
+    #[test]
     fn the_build_script_barrier_is_found_in_both_cargo_build_layouts() {
         let root = tempfile::tempdir().expect("build directory");
         let build = root.path();
