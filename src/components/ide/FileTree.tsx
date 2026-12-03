@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { useIdeStore, type FileTreeNode, type GitStatus } from '../../stores/ideStore'
 import { useWorkspaceStore } from '../../stores/workspaceStore'
+import { displayPath } from '../../utils/displayPath'
 
 // ── Context menu state ────────────────────────────────────────────────────────
 
@@ -172,7 +173,7 @@ export default function FileTree() {
         <span
           className="text-[10px] font-mono uppercase tracking-wider"
           style={{ color: 'var(--text-2)' }}
-          title={workspaceDir}
+          title={displayPath(workspaceDir)}
         >
           Explorer
         </span>

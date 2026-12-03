@@ -10,6 +10,7 @@ import './Graph.css'
 import { CATEGORICAL, GRAPH_EDGE } from '../styles/palette'
 
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react'
+import { displayPath } from '../utils/displayPath'
 const COMMUNITY_COLORS = CATEGORICAL
 
 const EDGE_COLORS = GRAPH_EDGE
@@ -786,7 +787,7 @@ export default function GraphTab() {
       <div className="graph-toolbar">
         <div className="graph-toolbar-row">
           {workspaceDir && (
-            <span className="workspace-path" title={workspaceDir}>■ {workspaceDir}</span>
+            <span className="workspace-path" title={displayPath(workspaceDir)}>■ {displayPath(workspaceDir)}</span>
           )}
           <button
             className={`btn-primary${isBuilding ? ' building' : ''}`}

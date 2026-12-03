@@ -12,6 +12,7 @@ import { useSettingsStore, type ProviderInfo } from '../../stores/settingsStore'
 import { useWorkspaceStore } from '../../stores/workspaceStore'
 import { useSessionStore } from '../../stores/sessionStore'
 import { useDashboardStore } from '../../stores/dashboardStore'
+import { displayPath } from '../../utils/displayPath'
 
 export const DEFAULT_CAP_USD = 50
 
@@ -235,7 +236,7 @@ export default function FirstRun() {
           <StepHeader n={2} title="Choose a workspace folder" done={workspaceDir.trim().length > 0} />
           <div className="flex items-center" style={{ gap: 8 }}>
             <div style={{ ...field, color: workspaceDir ? 'var(--text-primary)' : 'var(--text-dim)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={workspaceDir || undefined}>
-              {workspaceDir || 'No folder selected'}
+              {workspaceDir ? displayPath(workspaceDir) : 'No folder selected'}
             </div>
             <button onClick={() => void pickWorkspaceDir()} style={{ ...primary, background: 'var(--bg-2)', color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
               {workspaceDir ? 'Change' : 'Select folder'}

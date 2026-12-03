@@ -21,6 +21,7 @@ import HooksSettings from '../components/settings/HooksSettings'
 import UpdateSettings from '../components/settings/UpdateSettings'
 import McpToolBrowser from '../components/mcp/McpToolBrowser'
 import { confirmDestructive } from '../utils/confirmDestructive'
+import { displayPath } from '../utils/displayPath'
 
 export default function SettingsTab() {
   const store          = useSettingsStore()
@@ -241,10 +242,11 @@ export function WorkspaceEgressConsentCard() {
 function WorkspaceCard() {
   const ws = useWorkspaceStore()
 
-  const displayPath = ws.workspaceDir
-    ? (ws.workspaceDir.length > 60
-        ? '…' + ws.workspaceDir.slice(-57)
-        : ws.workspaceDir)
+  const shownDir = displayPath(ws.workspaceDir)
+  const shortDir = shownDir
+    ? (shownDir.length > 60
+        ? '…' + shownDir.slice(-57)
+        : shownDir)
     : null
 
   return (
@@ -296,13 +298,13 @@ function WorkspaceCard() {
         </div>
       </div>
 
-      {displayPath ? (
+      {shortDir ? (
         <div
           className="font-sans text-xs px-2 py-1.5 rounded-sm truncate"
           style={{ background: 'var(--bg-2)', color: 'var(--text-2)', border: '1px solid var(--border-1)' }}
-          title={ws.workspaceDir}
+          title={shownDir}
         >
-          {displayPath}
+          {shortDir}
         </div>
       ) : (
         <div className="font-sans text-xs" style={{ color: 'var(--text-3)' }}>
