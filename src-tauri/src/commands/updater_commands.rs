@@ -41,10 +41,14 @@ pub async fn check_for_update(
 
     #[cfg(not(feature = "e2e-ipc-receipt"))]
     {
-        // A build with updates off makes no network call and finds nothing.
+        // A build with updates off makes no network call and says why. Returning
+        // "nothing found" here would read as "you are up to date", which a build that
+        // can verify nothing cannot know.
         if !updater::verify::updates_enabled() {
             let _ = (state, channel);
-            return Ok(None);
+            return Err(ArcanaError::Agent(
+                updater::verify::UPDATES_DISABLED_MESSAGE.into(),
+            ));
         }
         let ch = match channel.as_deref() {
             Some("beta") => UpdateChannel::Beta,

@@ -162,7 +162,7 @@ export default function UpdateSettings() {
         {store.checkError && (
           <p className="text-xs text-[color:var(--danger)]">{store.checkError}</p>
         )}
-        {store.lastChecked && !store.isChecking && !store.availableUpdate && (
+        {store.lastChecked && !store.isChecking && !store.availableUpdate && !store.checkError && (
           <p className="text-xs" style={{ color: 'var(--text-3)' }}>
             ✓ Arcana is up to date
           </p>
