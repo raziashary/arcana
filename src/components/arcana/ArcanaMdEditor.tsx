@@ -11,6 +11,7 @@ import {
   MAX_ARCANA_CHARS,
 } from '../../stores/arcanaMdStore'
 import { useAgentStore } from '../../stores/agentStore'
+import { displayPath } from '../../utils/displayPath'
 
 interface Props {
   onClose:     () => void
@@ -189,7 +190,7 @@ export default function ArcanaMdEditor({ onClose, initialScope = 'global' }: Pro
           {scope === 'global'
             ? 'Applied to all sessions — your general coding preferences and conventions'
             : repoPath
-              ? `Per-repo instructions for: ${repoPath}`
+              ? `Per-repo instructions for: ${displayPath(repoPath)}`
               : '⚠️ No working directory set — switch to a session first'}
         </div>
 
