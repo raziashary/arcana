@@ -925,6 +925,49 @@ fn is_staging_plan_request(input: &Value) -> bool {
         && input["plan_sha256"].as_str().is_none()
 }
 
+/// One "still staging" line for the Logs tab, correlated to the call that started it.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn staging_progress(toolchain: &str, ctx: &ToolContext, elapsed_secs: u64) {
+    tracing::info!(
+        target: "arcana::telemetry",
+        event_type = "toolchain_staging_progress",
+        toolchain = toolchain,
+        call_id = %ctx.call_id,
+        task_id = %crate::observability::timing::correlation_task_id(ctx.task_id),
+        elapsed_secs,
+        "Still staging {toolchain} dependencies ({elapsed_secs}s so far)"
+    );
+}
+
+/// How often a long staging step says it is still running.
+#[cfg_attr(not(windows), allow(dead_code))]
+const STAGING_PROGRESS_INTERVAL: Duration = Duration::from_secs(15);
+
+/// Runs `operation`, calling `on_tick(elapsed_secs)` every `interval` until it ends.
+/// Staging can take minutes with no other output; the tick is the only sign of life.
+#[cfg_attr(not(windows), allow(dead_code))]
+async fn with_heartbeat<T>(
+    operation: impl std::future::Future<Output = T>,
+    interval: Duration,
+    mut on_tick: impl FnMut(u64),
+) -> T {
+    tokio::pin!(operation);
+    let started = tokio::time::Instant::now();
+    let mut ticker = tokio::time::interval_at(started + interval, interval);
+    ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        tokio::select! {
+            result = &mut operation => return result,
+            _ = ticker.tick() => on_tick(started.elapsed().as_secs()),
+        }
+    }
+}
+
+/// Stage a Cargo project's locked dependencies into Arcana's host cache.
+///
+/// Two calls: the first (no digest) reads `Cargo.lock` and reports the plan;
+/// the second pins that digest, is approved by the user, and is refused if the
+/// lockfile has changed since.
 async fn stage_cargo_dependencies(input: &Value, ctx: &ToolContext) -> ToolResult {
     let refuse = |reason: &str| {
         tracing::warn!(
@@ -994,12 +1037,16 @@ async fn stage_cargo_dependencies(input: &Value, ctx: &ToolContext) -> ToolResul
             "Staging locked Cargo dependencies; this can take several minutes"
         );
         let started = std::time::Instant::now();
-        let outcome = dependency_staging::stage_cargo(
-            &plan,
-            &workspace_root,
-            &tools.cargo,
-            &tools.toolchain_dir,
-            Duration::from_secs(bounded_timeout_secs(input["timeout_secs"].as_u64())),
+        let outcome = with_heartbeat(
+            dependency_staging::stage_cargo(
+                &plan,
+                &workspace_root,
+                &tools.cargo,
+                &tools.toolchain_dir,
+                Duration::from_secs(bounded_timeout_secs(input["timeout_secs"].as_u64())),
+            ),
+            STAGING_PROGRESS_INTERVAL,
+            |elapsed_secs| staging_progress("cargo", ctx, elapsed_secs),
         )
         .await;
         let elapsed_ms = started.elapsed().as_millis() as u64;
@@ -1128,11 +1175,15 @@ async fn stage_npm_dependencies(input: &Value, ctx: &ToolContext) -> ToolResult 
             "Staging locked npm dependencies; this can take several minutes"
         );
         let started = std::time::Instant::now();
-        let outcome = npm_staging::stage_npm(
-            &plan,
-            &workspace_root,
-            &toolchain,
-            Duration::from_secs(bounded_timeout_secs(input["timeout_secs"].as_u64())),
+        let outcome = with_heartbeat(
+            npm_staging::stage_npm(
+                &plan,
+                &workspace_root,
+                &toolchain,
+                Duration::from_secs(bounded_timeout_secs(input["timeout_secs"].as_u64())),
+            ),
+            STAGING_PROGRESS_INTERVAL,
+            |elapsed_secs| staging_progress("npm", ctx, elapsed_secs),
         )
         .await;
         let elapsed_ms = started.elapsed().as_millis() as u64;
@@ -2645,6 +2696,38 @@ fn main() {
             }
         }
         None
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_long_operation_reports_progress_until_it_ends_and_a_short_one_does_not() {
+        let mut ticks = Vec::new();
+        let value = with_heartbeat(
+            async {
+                tokio::time::sleep(Duration::from_secs(50)).await;
+                7
+            },
+            Duration::from_secs(15),
+            |elapsed| ticks.push(elapsed),
+        )
+        .await;
+        assert_eq!(value, 7, "the operation's own result passes through");
+        assert_eq!(
+            ticks,
+            vec![15, 30, 45],
+            "one tick per interval, none after the end"
+        );
+
+        let mut quick = Vec::new();
+        with_heartbeat(
+            async { tokio::time::sleep(Duration::from_secs(5)).await },
+            Duration::from_secs(15),
+            |elapsed| quick.push(elapsed),
+        )
+        .await;
+        assert!(
+            quick.is_empty(),
+            "an operation shorter than the interval stays silent"
+        );
     }
 
     #[test]
