@@ -779,25 +779,33 @@ mod analytics_reader_plan_tests {
             .expect("read empty filtered session")
             .is_empty());
 
+        // Two days back, so both rows stay inside the 90-day retained window whatever
+        // today is; a fixed calendar date here stopped counting once it aged out.
+        let legacy_day: String = reader
+            .conn
+            .query_row("SELECT date('now','-2 days')", [], |row| row.get(0))
+            .expect("legacy day");
+        let space_form = format!("{legacy_day} 12:00:00");
+        let iso_form = format!("{legacy_day}T09:00:00.000Z");
         reader
             .conn
             .execute(
                 "INSERT INTO token_usage
                  (timestamp,session_id,agent_type,provider,model,prompt_tokens,completion_tokens,
                   total_tokens,thinking_tokens,cost_usd,request_type)
-                 VALUES ('2026-09-01 12:00:00','legacy-time-session','agent','test','model',
+                 VALUES (?1,'legacy-time-session','agent','test','model',
                          1,1,2,0,0.01,'completion'),
-                        ('2026-09-01T09:00:00.000Z','legacy-time-session','agent','test','model',
+                        (?2,'legacy-time-session','agent','test','model',
                          1,1,2,0,0.01,'completion')",
-                [],
+                params![space_form, iso_form],
             )
             .expect("seed mixed-format timestamps");
         let mixed = reader
             .token_usage(Some("legacy-time-session"), 2)
             .expect("read mixed-format timestamps");
         assert_eq!(mixed.len(), 2);
-        assert_eq!(mixed[0].timestamp, "2026-09-01 12:00:00");
-        assert_eq!(mixed[1].timestamp, "2026-09-01T09:00:00.000Z");
+        assert_eq!(mixed[0].timestamp, space_form);
+        assert_eq!(mixed[1].timestamp, iso_form);
 
         for window in ["today", "week", "month", "all"] {
             let (raw_sql, monthly_sql) = match window {
