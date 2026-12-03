@@ -925,11 +925,6 @@ fn is_staging_plan_request(input: &Value) -> bool {
         && input["plan_sha256"].as_str().is_none()
 }
 
-/// Stage a Cargo project's locked dependencies into Arcana's host cache.
-///
-/// Two calls: the first (no digest) reads `Cargo.lock` and reports the plan;
-/// the second pins that digest, is approved by the user, and is refused if the
-/// lockfile has changed since.
 async fn stage_cargo_dependencies(input: &Value, ctx: &ToolContext) -> ToolResult {
     let refuse = |reason: &str| {
         tracing::warn!(
@@ -2629,6 +2624,51 @@ fn main() {
         assert!(barrier_wait_report(empty.path()).starts_with("cache tree:"));
     }
 
+    /// The `OUT_DIR` of the fixture's build script once it has written `ready`.
+    /// Cargo has two build-directory layouts: `build/<package>-<hash>/out` and the
+    /// newer `build/<package>/<hash>/out`. CI's toolchain moved to the second, and a
+    /// search that knew only the first waited for a file that existed all along.
+    fn build_script_out_dir_with_ready(build_dir: &Path) -> Option<PathBuf> {
+        let ready = |out: PathBuf| out.join("ready").is_file().then_some(out);
+        for package in std::fs::read_dir(build_dir).ok()?.flatten() {
+            let package = package.path();
+            if let Some(out) = ready(package.join("out")) {
+                return Some(out);
+            }
+            let Ok(hashes) = std::fs::read_dir(&package) else {
+                continue;
+            };
+            for hash in hashes.flatten() {
+                if let Some(out) = ready(hash.path().join("out")) {
+                    return Some(out);
+                }
+            }
+        }
+        None
+    }
+
+    #[test]
+    fn the_build_script_barrier_is_found_in_both_cargo_build_layouts() {
+        let root = tempfile::tempdir().expect("build directory");
+        let build = root.path();
+        assert_eq!(build_script_out_dir_with_ready(build), None);
+        // Not ready yet: the directory exists but the file does not.
+        std::fs::create_dir_all(build.join("pkg-0123/out")).expect("flat layout");
+        std::fs::create_dir_all(build.join("pkg/4567/out")).expect("nested layout");
+        assert_eq!(build_script_out_dir_with_ready(build), None);
+        std::fs::write(build.join("pkg-0123/out/ready"), "").expect("flat ready");
+        assert_eq!(
+            build_script_out_dir_with_ready(build),
+            Some(build.join("pkg-0123/out"))
+        );
+        std::fs::remove_file(build.join("pkg-0123/out/ready")).expect("reset");
+        std::fs::write(build.join("pkg/4567/out/ready"), "").expect("nested ready");
+        assert_eq!(
+            build_script_out_dir_with_ready(build),
+            Some(build.join("pkg/4567/out"))
+        );
+    }
+
     #[tokio::test]
     async fn production_multi_project_spawn_failure_cannot_be_hidden_by_passing_sibling() {
         let root = tempfile::tempdir().expect("isolated profile and workspace");
@@ -2713,14 +2753,8 @@ fn main() {
         let barrier = tokio::time::timeout(Duration::from_secs(300), async {
             loop {
                 let build_dir = workspace.join(".arcana-cache/cargo-target/debug/build");
-                if let Ok(entries) = std::fs::read_dir(build_dir) {
-                    if let Some(out_dir) = entries
-                        .flatten()
-                        .map(|entry| entry.path().join("out"))
-                        .find(|candidate| candidate.join("ready").is_file())
-                    {
-                        break Some(out_dir);
-                    }
+                if let Some(out_dir) = build_script_out_dir_with_ready(&build_dir) {
+                    break Some(out_dir);
                 }
                 if command.is_finished() {
                     break None;
