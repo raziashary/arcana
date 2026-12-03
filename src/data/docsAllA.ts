@@ -70,7 +70,7 @@ export const A_SECTIONS: DocSection[] = [
 │  IDE                 │    tasks · workers · recipes · mcp         │
 │  Recipes             │                                          │
 │  Graph               │   AgentEngine                            │
-│  Docs                │    the tool loop every agent runs on      │
+│  Docs                │    the tool loop every worker runs on     │
 │  Settings            │    assistant · fleet worker · subagent    │
 │                      │                                          │
 │  Zustand stores      │   agent/    tools, prompts, permissions   │

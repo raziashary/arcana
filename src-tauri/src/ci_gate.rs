@@ -7513,6 +7513,9 @@ fn effect() { ToolEffect::Execute }"#;
     /// "Loading agents…" and "What should this agent do?" in 17 places.
     /// The in-app Docs reference (`src/data/docsAll*`) is scanned too (D-030); the code
     /// names it teaches (`AgentEngine`, `agent_role`, paths) are identifiers, not prose.
+    /// Limit: the scanner reads a string or template literal only when it sits on one
+    /// line, so the nine multi-line templates in `docsAll*` (ASCII diagrams and sample
+    /// recipe text) are outside it; they were read by hand on 2026-12-03.
     #[test]
     fn tg_p7_15_interface_copy_does_not_say_agent() {
         // The scanner, both ways, so a gate that found nothing cannot pass.
