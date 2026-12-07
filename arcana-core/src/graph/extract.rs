@@ -2804,6 +2804,59 @@ mod tests {
         );
     }
 
+    /// The same look-back runs in the Java, PHP and Kotlin extractors. Each
+    /// fixture is tried with 0, 1 and 2 leading spaces, so the window start
+    /// lands inside a 3-byte `─` in at least one of them.
+    #[test]
+    fn every_extractor_with_a_test_marker_window_survives_multi_byte_text() {
+        type Extractor = fn(&Path, &[u8], &str) -> Result<ExtractionResult>;
+        let cases: [(&str, Extractor, &str, &str); 3] = [
+            (
+                "Tally.java",
+                extract_java,
+                "public void tallyWords() {}",
+                "tallyWords",
+            ),
+            (
+                "tally.php",
+                extract_php,
+                "function tally_words() {}",
+                "tally_words",
+            ),
+            (
+                "Tally.kt",
+                extract_kotlin,
+                "fun tallyWords() {}",
+                "tallyWords",
+            ),
+        ];
+        for (file, extract, declaration, name) in cases {
+            let mut hit_a_split_character = false;
+            for indent in 0..3 {
+                let source = format!(
+                    "// {}
+{}{}
+",
+                    "─".repeat(60),
+                    " ".repeat(indent),
+                    declaration
+                );
+                let off = source.find(declaration).unwrap() - indent;
+                hit_a_split_character |= !source.is_char_boundary(off - 120);
+                let result = extract(Path::new(file), source.as_bytes(), "hash")
+                    .unwrap_or_else(|e| panic!("{file}: {e}"));
+                assert!(
+                    result.nodes.iter().any(|node| node.name == name),
+                    "{file}: {name} is extracted with indent {indent}"
+                );
+            }
+            assert!(
+                hit_a_split_character,
+                "{file}: a fixture must split a character"
+            );
+        }
+    }
+
     #[test]
     fn text_before_keeps_whole_characters_and_the_test_marker() {
         let source = format!("{}#[test]\nfn f() {{}}", "─".repeat(50));

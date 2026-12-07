@@ -366,14 +366,15 @@ impl Tool for UpdateTaskStatusTool {
         // BUG-004 — QC decision toast event.
         // When a task moves from qc_review → done / rejected, the QC agent has
         // rendered its verdict. Surface it as a toast so the user sees progress.
-        if let Some(decision) = qc_decision(task.status.as_str(), &status) {
-            crate::events::emit_qc_decision(crate::events::QcDecisionPayload {
-                task_id: id,
-                task_title: task.title.clone(),
-                decision: decision.to_string(),
-                rejection_reason: rejection_reason.clone(),
-                worker_slug: assigned_worker.clone().unwrap_or_else(|| "qc-agent".into()),
-            });
+        if let Some(payload) = qc_decision_payload(
+            id,
+            &task.title,
+            task.status.as_str(),
+            &status,
+            rejection_reason.as_deref(),
+            assigned_worker.as_deref(),
+        ) {
+            crate::events::emit_qc_decision(payload);
         }
 
         // Fire fleet hooks for task lifecycle events.
@@ -446,11 +447,29 @@ pub(crate) fn promotes_on_behalf_of_others(role: &str) -> bool {
     is_qc_reviewer(role) || role == "supervisor"
 }
 
-/// The QC verdict a status change records, in the `qc:decision` payload's
-/// vocabulary ("approved" | "rejected"): only a move out of `qc_review` is one.
-/// The frontend toasts "QC passed" on "approved" and "QC rejected" on anything
-/// else, so passing the raw status ("done") through showed every pass as a
-/// rejection.
+/// The `qc:decision` toast for a status change, if it is one this event reports:
+/// `qc_review` to `done` ("approved") or to `rejected` ("rejected"). A reviewer
+/// can also end a review as `failed` or `build_failed`; those raise no toast.
+fn qc_decision_payload(
+    task_id: i64,
+    task_title: &str,
+    from: &str,
+    to: &str,
+    rejection_reason: Option<&str>,
+    assigned_worker: Option<&str>,
+) -> Option<crate::events::QcDecisionPayload> {
+    qc_decision(from, to).map(|decision| crate::events::QcDecisionPayload {
+        task_id,
+        task_title: task_title.to_string(),
+        decision: decision.to_string(),
+        rejection_reason: rejection_reason.map(str::to_string),
+        worker_slug: assigned_worker.unwrap_or("qc-agent").to_string(),
+    })
+}
+
+/// A move out of `qc_review` in the payload's vocabulary ("approved" | "rejected").
+/// Passing the raw status ("done") through showed every pass as a rejection,
+/// because the frontend toasts "QC passed" only on "approved".
 fn qc_decision(from: &str, to: &str) -> Option<&'static str> {
     if from != "qc_review" {
         return None;
@@ -486,7 +505,8 @@ fn unblock_completed_task(
 #[cfg(test)]
 mod qc_gate_tests {
     use super::{
-        promotes_on_behalf_of_others, qc_decision, unblock_completed_task, UpdateTaskStatusTool,
+        promotes_on_behalf_of_others, qc_decision, qc_decision_payload, unblock_completed_task,
+        UpdateTaskStatusTool,
     };
     use crate::agent::permission::PermissionMode;
     use crate::agent::tool_trait::{Tool, ToolContext};
@@ -841,6 +861,29 @@ mod qc_gate_tests {
         assert_eq!(qc_decision("qc_review", "rejected"), Some("rejected"));
         assert_eq!(qc_decision("qc_review", "needs_info"), None);
         assert_eq!(qc_decision("in_progress", "done"), None);
+
+        let pass = qc_decision_payload(
+            8,
+            "Add --json",
+            "qc_review",
+            "done",
+            None,
+            Some("worker-backend"),
+        )
+        .expect("a pass is reported");
+        assert_eq!(pass.decision, "approved");
+        assert_eq!(
+            (pass.task_id, pass.worker_slug.as_str()),
+            (8, "worker-backend")
+        );
+        let reject =
+            qc_decision_payload(7, "Add --min", "qc_review", "rejected", Some("order"), None)
+                .expect("a rejection is reported");
+        assert_eq!(
+            (reject.decision.as_str(), reject.rejection_reason.as_deref()),
+            ("rejected", Some("order"))
+        );
+        assert!(qc_decision_payload(7, "t", "in_progress", "done", None, None).is_none());
     }
 
     #[test]

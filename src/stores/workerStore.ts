@@ -158,7 +158,7 @@ interface WorkerTickEndPayload {
 interface QcDecisionPayload {
   task_id:          number
   task_title:       string
-  decision:         string
+  decision:         'approved' | 'rejected'
   rejection_reason: string | null
   worker_slug:      string
 }
@@ -336,7 +336,9 @@ export const useWorkerStore = create<WorkerStoreState>((set, get) => ({
             type: 'success',
             durationMs: 5000,
           })
-        } else {
+        } else if (decision === 'rejected') {
+          // Explicit, not a catch-all: an unknown value used to render as a
+          // rejection, which hid that the backend sent "done" for a pass.
           addToast({
             title: `⛔ QC rejected — Task #${task_id}`,
             message: rejection_reason?.split('\n')[0] ?? 'See board for details',
