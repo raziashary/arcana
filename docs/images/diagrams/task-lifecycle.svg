@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 330" width="960" height="330" role="img" aria-labelledby="t d">
+  <title id="t">A task's life on the board</title>
+  <desc id="d">A task is created ready, the Supervisor assigns it, a worker claims it and works in progress, then it goes to QC review. QC passes it to done or rejects it back to the worker. A failed build, missing information or an exceeded budget take it aside to build failed or needs info until the Supervisor or you resolve it; it can also be cancelled.</desc>
+  <style>
+    .bg { fill: #ffffff; }
+    .st { fill: #f6f4fd; stroke: #cfc7ee; }
+    .done { fill: #e7f7ef; stroke: #9fd8b8; }
+    .side { fill: #fff3f0; stroke: #f0c2b4; }
+    .n { font: 600 14px ui-monospace, "Cascadia Code", Consolas, monospace; fill: #1b1534; }
+    .s { font: 400 12.5px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4b4566; }
+    .w { font: 500 11.5px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #6c5fb0; }
+    .line { stroke: #8f84b8; stroke-width: 1.6; fill: none; }
+    .back { stroke: #d08a72; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+    .arrow { fill: #8f84b8; } .arrowb { fill: #d08a72; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0f0d17; }
+      .st { fill: #1b1828; stroke: #40385c; } .done { fill: #142a20; stroke: #2f6b4c; } .side { fill: #2c1a14; stroke: #6b4232; }
+      .n { fill: #ece9f7; } .s { fill: #b3adc9; } .w { fill: #a996ff; }
+      .line { stroke: #8076ad; } .arrow { fill: #8076ad; } .back { stroke: #c27a62; } .arrowb { fill: #c27a62; }
+    }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0 0L10 5L0 10z"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowb" d="M0 0L10 5L0 10z"/></marker>
+  </defs>
+  <rect class="bg" width="960" height="330" rx="16"/>
+
+  <rect class="st" x="24" y="96" width="140" height="64" rx="12"/>
+  <text class="n" x="44" y="124">ready</text><text class="s" x="44" y="144">on the board</text>
+  <rect class="st" x="208" y="96" width="140" height="64" rx="12"/>
+  <text class="n" x="228" y="124">assigned</text><text class="s" x="228" y="144">to one worker</text>
+  <rect class="st" x="392" y="96" width="160" height="64" rx="12"/>
+  <text class="n" x="412" y="124">in_progress</text><text class="s" x="412" y="144">claimed, building</text>
+  <rect class="st" x="596" y="96" width="150" height="64" rx="12"/>
+  <text class="n" x="616" y="124">qc_review</text><text class="s" x="616" y="144">change submitted</text>
+  <rect class="done" x="790" y="96" width="146" height="64" rx="12"/>
+  <text class="n" x="810" y="124">done</text><text class="s" x="810" y="144">build evidence ok</text>
+
+  <path class="line" d="M164 128H204" marker-end="url(#a)"/>
+  <text class="w" x="166" y="86">Supervisor</text>
+  <path class="line" d="M348 128H388" marker-end="url(#a)"/>
+  <text class="w" x="350" y="86">worker</text>
+  <path class="line" d="M552 128H592" marker-end="url(#a)"/>
+  <text class="w" x="550" y="86">submits</text>
+  <path class="line" d="M746 128H786" marker-end="url(#a)"/>
+  <text class="w" x="748" y="86">QC passes</text>
+
+  <!-- rejected loop -->
+  <path class="back" d="M671 96C671 40 472 40 472 92" marker-end="url(#b)"/>
+  <text class="n" x="530" y="40" font-size="13">rejected</text>
+  <text class="s" x="502" y="58">QC sends it back to rework</text>
+
+  <!-- side states -->
+  <rect class="side" x="300" y="228" width="170" height="70" rx="12"/>
+  <text class="n" x="320" y="256">build_failed</text><text class="s" x="320" y="278">build or deps failed</text>
+  <rect class="side" x="500" y="228" width="170" height="70" rx="12"/>
+  <text class="n" x="520" y="256">needs_info</text><text class="s" x="520" y="278">blocked or over budget</text>
+  <rect class="side" x="700" y="228" width="236" height="70" rx="12"/>
+  <text class="n" x="720" y="256">failed · cancelled</text><text class="s" x="720" y="278">stops; you decide what next</text>
+  <path class="back" d="M440 160V224" marker-end="url(#b)"/>
+  <path class="back" d="M500 160C520 200 560 200 580 224" marker-end="url(#b)"/>
+  <text class="s" x="24" y="250">A worker that is stuck files a</text>
+  <text class="s" x="24" y="268">request; the Supervisor answers</text>
+  <text class="s" x="24" y="286">it or asks you in Arcana → Requests.</text>
+</svg>

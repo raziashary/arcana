@@ -101,3 +101,6 @@ src-tauri/Cargo.lock
 src-cli/Cargo.lock
 src-shared/Cargo.lock
 
+
+# Demo video renders: about 55 MB per 3-minute 1080p cut, too large for the repository.
+docs/media/

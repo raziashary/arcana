@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" role="img" aria-labelledby="t d">
+  <title id="t">Architecture</title>
+  <desc id="d">The React interface talks to the Tauri host through commands and events. The host and the arcanactl command line both run the same Rust engine in arcana-core, which holds the agent loop and tools, the recipe scheduler and task board, memory, the code graph, the providers, the process sandbox and egress consent, on local SQLite. Keys live in the operating system's credential store. Providers are Google, Anthropic, OpenAI, Groq and the local Claude CLI.</desc>
+  <style>
+    .bg { fill: #ffffff; }
+    .card { fill: #f6f4fd; stroke: #d9d3f0; }
+    .core { fill: #ece7ff; stroke: #b9a8ff; }
+    .ext { fill: #fff6e8; stroke: #f0d3a1; }
+    .mod { fill: #ffffff; stroke: #cfc7ee; }
+    .h { font: 600 15px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #1b1534; }
+    .s { font: 400 12.5px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4b4566; }
+    .m { font: 500 12.5px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #2a2348; }
+    .p { font: 500 11.5px ui-monospace, "Cascadia Code", Consolas, monospace; fill: #7b61ff; }
+    .line { stroke: #8f84b8; stroke-width: 1.6; fill: none; }
+    .arrow { fill: #8f84b8; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0f0d17; }
+      .card { fill: #1b1828; stroke: #383150; } .core { fill: #241d42; stroke: #5d4bb0; }
+      .ext { fill: #2a2214; stroke: #6b5530; } .mod { fill: #14111f; stroke: #40385c; }
+      .h { fill: #ece9f7; } .s { fill: #b3adc9; } .m { fill: #ddd8f0; } .p { fill: #a996ff; }
+      .line { stroke: #8076ad; } .arrow { fill: #8076ad; }
+    }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0 0L10 5L0 10z"/></marker>
+  </defs>
+  <rect class="bg" width="960" height="400" rx="16"/>
+
+  <rect class="card" x="24" y="32" width="200" height="132" rx="12"/>
+  <text class="p" x="40" y="56">src/</text>
+  <text class="h" x="40" y="80">Interface</text>
+  <text class="s" x="40" y="102">React + TypeScript tabs,</text>
+  <text class="s" x="40" y="118">Zustand stores, Monaco,</text>
+  <text class="s" x="40" y="134">three.js for Graph City</text>
+
+  <rect class="card" x="24" y="236" width="200" height="132" rx="12"/>
+  <text class="p" x="40" y="260">src-cli/</text>
+  <text class="h" x="40" y="284">arcanactl</text>
+  <text class="s" x="40" y="306">the same engine from a</text>
+  <text class="s" x="40" y="322">terminal: fleet, consent,</text>
+  <text class="s" x="40" y="338">analytics</text>
+
+  <rect class="card" x="268" y="32" width="168" height="132" rx="12"/>
+  <text class="p" x="284" y="56">src-tauri/</text>
+  <text class="h" x="284" y="80">Tauri host</text>
+  <text class="s" x="284" y="102">commands, events,</text>
+  <text class="s" x="284" y="118">app lifecycle,</text>
+  <text class="s" x="284" y="134">updater, vault</text>
+  <path class="line" d="M224 98H264" marker-end="url(#a)" marker-start="url(#a)"/>
+
+  <rect class="core" x="480" y="32" width="456" height="250" rx="14"/>
+  <text class="p" x="500" y="56">arcana-core/</text>
+  <text class="h" x="500" y="80">One native engine, no sidecar process</text>
+  <g>
+    <rect class="mod" x="500" y="96" width="132" height="50" rx="10"/><text class="m" x="512" y="117">Agent loop</text><text class="s" x="512" y="135">tools, permissions</text>
+    <rect class="mod" x="642" y="96" width="132" height="50" rx="10"/><text class="m" x="654" y="117">Recipes</text><text class="s" x="654" y="135">cron scheduler</text>
+    <rect class="mod" x="784" y="96" width="132" height="50" rx="10"/><text class="m" x="796" y="117">Task board</text><text class="s" x="796" y="135">epics, requests</text>
+    <rect class="mod" x="500" y="156" width="132" height="50" rx="10"/><text class="m" x="512" y="177">Memory</text><text class="s" x="512" y="195">gateway, search</text>
+    <rect class="mod" x="642" y="156" width="132" height="50" rx="10"/><text class="m" x="654" y="177">Code graph</text><text class="s" x="654" y="195">extractors, City</text>
+    <rect class="mod" x="784" y="156" width="132" height="50" rx="10"/><text class="m" x="796" y="177">Providers</text><text class="s" x="796" y="195">capped, retried</text>
+    <rect class="mod" x="500" y="216" width="132" height="50" rx="10"/><text class="m" x="512" y="237">Sandbox</text><text class="s" x="512" y="255">project commands</text>
+    <rect class="mod" x="642" y="216" width="132" height="50" rx="10"/><text class="m" x="654" y="237">Egress consent</text><text class="s" x="654" y="255">per workspace</text>
+    <rect class="mod" x="784" y="216" width="132" height="50" rx="10"/><text class="m" x="796" y="237">Observability</text><text class="s" x="796" y="255">logs, traces, cost</text>
+  </g>
+  <path class="line" d="M436 98H476" marker-end="url(#a)"/>
+  <path class="line" d="M224 302H460V230H476" marker-end="url(#a)"/>
+
+  <rect class="ext" x="268" y="236" width="168" height="44" rx="10"/>
+  <text class="m" x="284" y="263">OS credential store</text>
+  <path class="line" d="M352 164V232" marker-end="url(#a)"/>
+
+  <rect class="ext" x="530" y="310" width="406" height="66" rx="12"/>
+  <text class="h" x="550" y="336">Model providers</text>
+  <text class="s" x="550" y="358">Google · Anthropic · OpenAI · Groq · Claude CLI (subscription)</text>
+  <path class="line" d="M850 282V306" marker-end="url(#a)"/>
+
+  <rect class="ext" x="268" y="310" width="168" height="66" rx="12"/>
+  <text class="h" x="284" y="336">SQLite</text>
+  <text class="s" x="284" y="358">~/.arcana, local only</text>
+  <path class="line" d="M500 282V343H440" marker-end="url(#a)"/>
+</svg>

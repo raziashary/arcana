@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" width="960" height="300" role="img" aria-labelledby="t d">
+  <title id="t">What keeps it safe</title>
+  <desc id="d">Five guards sit between the agents and your machine or money: a process sandbox for builds and tests, a per-workspace consent before content leaves the machine, keys in the operating system's credential store, a daily spend cap on every model call, and updates that install only with a valid checksum and signature.</desc>
+  <style>
+    .bg { fill: #ffffff; }
+    .card { fill: #f6f4fd; stroke: #d9d3f0; }
+    .h { font: 600 15px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #1b1534; }
+    .s { font: 400 12.5px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4b4566; }
+    .i { font: 400 26px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; }
+    .band { fill: #ece7ff; } .bt { font: 600 12px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #6c5fb0; letter-spacing: .06em; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0f0d17; } .card { fill: #1b1828; stroke: #383150; }
+      .h { fill: #ece9f7; } .s { fill: #b3adc9; } .band { fill: #241d42; } .bt { fill: #a996ff; }
+    }
+  </style>
+  <rect class="bg" width="960" height="300" rx="16"/>
+  <rect class="band" x="24" y="20" width="912" height="34" rx="10"/>
+  <text class="bt" x="40" y="42">AGENTS AND WORKERS  →  FIVE GUARDS  →  YOUR MACHINE, YOUR DATA, YOUR MONEY</text>
+
+  <rect class="card" x="24" y="72" width="172" height="208" rx="12"/>
+  <text class="i" x="40" y="110">📦</text>
+  <text class="h" x="40" y="140">Sandbox</text>
+  <text class="s" x="40" y="162">Builds, tests and lint</text>
+  <text class="s" x="40" y="178">run in a process sandbox</text>
+  <text class="s" x="40" y="194">bound to the workspace,</text>
+  <text class="s" x="40" y="210">with a time limit;</text>
+  <text class="s" x="40" y="226">dependencies are staged</text>
+  <text class="s" x="40" y="242">from the lockfile first.</text>
+
+  <rect class="card" x="208" y="72" width="172" height="208" rx="12"/>
+  <text class="i" x="224" y="110">🚪</text>
+  <text class="h" x="224" y="140">Egress consent</text>
+  <text class="s" x="224" y="162">Nothing from the</text>
+  <text class="s" x="224" y="178">workspace goes to a</text>
+  <text class="s" x="224" y="194">provider or connector</text>
+  <text class="s" x="224" y="210">without a grant for that</text>
+  <text class="s" x="224" y="226">workspace and destination,</text>
+  <text class="s" x="224" y="242">revocable in Settings.</text>
+
+  <rect class="card" x="392" y="72" width="172" height="208" rx="12"/>
+  <text class="i" x="408" y="110">🔑</text>
+  <text class="h" x="408" y="140">OS vault</text>
+  <text class="s" x="408" y="162">Keys are checked with</text>
+  <text class="s" x="408" y="178">the provider, then held</text>
+  <text class="s" x="408" y="194">by the OS credential</text>
+  <text class="s" x="408" y="210">manager. They travel in</text>
+  <text class="s" x="408" y="226">headers, never URLs or</text>
+  <text class="s" x="408" y="242">logs.</text>
+
+  <rect class="card" x="576" y="72" width="172" height="208" rx="12"/>
+  <text class="i" x="592" y="110">💸</text>
+  <text class="h" x="592" y="140">Daily spend cap</text>
+  <text class="s" x="592" y="162">Every model call reserves</text>
+  <text class="s" x="592" y="178">its worst case against</text>
+  <text class="s" x="592" y="194">today's budget before it</text>
+  <text class="s" x="592" y="210">is sent; every model on</text>
+  <text class="s" x="592" y="226">offer has a verified</text>
+  <text class="s" x="592" y="242">price.</text>
+
+  <rect class="card" x="760" y="72" width="176" height="208" rx="12"/>
+  <text class="i" x="776" y="110">✍️</text>
+  <text class="h" x="776" y="140">Signed updates</text>
+  <text class="s" x="776" y="162">An update installs only if</text>
+  <text class="s" x="776" y="178">its SHA-256 and Ed25519</text>
+  <text class="s" x="776" y="194">signature verify against</text>
+  <text class="s" x="776" y="210">a key built into the app.</text>
+  <text class="s" x="776" y="226">v1 has no feed yet and</text>
+  <text class="s" x="776" y="242">refuses every update.</text>
+</svg>

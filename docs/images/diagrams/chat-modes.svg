@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 380" width="960" height="380" role="img" aria-labelledby="t d">
+  <title id="t">The three chat modes</title>
+  <desc id="d">Fast Development and Review get the same tools: files, project commands in the sandbox, git, the task board and subagents; Review asks the assistant to act as a reviewer. Delegate gets only create_task, the planner and memory, so the assistant cannot touch files or run anything and every piece of work goes to the board.</desc>
+  <style>
+    .bg { fill: #ffffff; }
+    .card { fill: #f6f4fd; stroke: #d9d3f0; }
+    .del { fill: #ece7ff; stroke: #b9a8ff; }
+    .h { font: 600 18px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #1b1534; }
+    .s { font: 400 13px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4b4566; }
+    .k { font: 600 11px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #7b61ff; letter-spacing: .06em; }
+    .chip { fill: #ffffff; stroke: #d9d3f0; }
+    .no { fill: #fdecef; stroke: #f2b8c4; }
+    .c { font: 500 12.5px ui-monospace, "Cascadia Code", Consolas, monospace; fill: #2a2348; }
+    .cn { font: 500 12.5px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #a2405a; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0f0d17; }
+      .card { fill: #1b1828; stroke: #383150; } .del { fill: #241d42; stroke: #5d4bb0; }
+      .chip { fill: #12101c; stroke: #383150; } .no { fill: #2c1720; stroke: #6b3242; }
+      .h { fill: #ece9f7; } .s { fill: #b3adc9; } .k { fill: #a996ff; } .c { fill: #ddd8f0; } .cn { fill: #f09ab0; }
+    }
+  </style>
+  <rect class="bg" width="960" height="380" rx="16"/>
+
+  <!-- Fast Development -->
+  <rect class="card" x="24" y="24" width="292" height="332" rx="14"/>
+  <text class="k" x="44" y="52">⚡ FAST DEVELOPMENT</text>
+  <text class="h" x="44" y="80">It does the work itself</text>
+  <text class="s" x="44" y="104">Reads and edits files, runs build,</text>
+  <text class="s" x="44" y="121">test and lint in the sandbox, commits.</text>
+  <text class="s" x="44" y="138">Each write or command asks first.</text>
+  <g transform="translate(44 160)">
+    <rect class="chip" width="104" height="28" rx="14"/><text class="c" x="12" y="19">read_file</text>
+    <rect class="chip" x="112" width="114" height="28" rx="14"/><text class="c" x="124" y="19">edit_file</text>
+    <rect class="chip" y="36" width="170" height="28" rx="14"/><text class="c" x="12" y="55">project_command</text>
+    <rect class="chip" x="178" y="36" width="70" height="28" rx="14"/><text class="c" x="190" y="55">grep</text>
+    <rect class="chip" y="72" width="104" height="28" rx="14"/><text class="c" x="12" y="91">git_commit</text>
+    <rect class="chip" x="112" y="72" width="136" height="28" rx="14"/><text class="c" x="124" y="91">spawn_subagent</text>
+    <rect class="chip" y="108" width="114" height="28" rx="14"/><text class="c" x="12" y="127">list_tasks</text>
+    <rect class="chip" x="122" y="108" width="114" height="28" rx="14"/><text class="c" x="134" y="127">create_task</text>
+  </g>
+  <text class="s" x="44" y="326">+ memory, MCP, planner, worker tools</text>
+
+  <!-- Review -->
+  <rect class="card" x="334" y="24" width="292" height="332" rx="14"/>
+  <text class="k" x="354" y="52">🔍 REVIEW</text>
+  <text class="h" x="354" y="80">Same tools, reviewer stance</text>
+  <text class="s" x="354" y="104">The tool set is identical to Fast</text>
+  <text class="s" x="354" y="121">Development. The prompt changes: read</text>
+  <text class="s" x="354" y="138">and critique first, change little.</text>
+  <g transform="translate(354 160)">
+    <rect class="chip" width="138" height="28" rx="14"/><text class="c" x="12" y="19">analyze_diff</text>
+    <rect class="chip" x="146" width="104" height="28" rx="14"/><text class="c" x="158" y="19">read_file</text>
+    <rect class="chip" y="36" width="150" height="28" rx="14"/><text class="c" x="12" y="55">annotate_file</text>
+    <rect class="chip" x="158" y="36" width="70" height="28" rx="14"/><text class="c" x="170" y="55">grep</text>
+    <rect class="chip" y="72" width="168" height="28" rx="14"/><text class="c" x="12" y="91">spawn_qc_review</text>
+  </g>
+  <text class="s" x="354" y="300">Good for “look at this change and</text>
+  <text class="s" x="354" y="317">tell me what is wrong with it”.</text>
+
+  <!-- Delegate -->
+  <rect class="del" x="644" y="24" width="292" height="332" rx="14"/>
+  <text class="k" x="664" y="52">🧭 DELEGATE</text>
+  <text class="h" x="664" y="80">It files tasks, workers build</text>
+  <text class="s" x="664" y="104">No file or shell tools at all. It turns</text>
+  <text class="s" x="664" y="121">your request into tasks with acceptance</text>
+  <text class="s" x="664" y="138">criteria; the fleet picks them up.</text>
+  <g transform="translate(664 160)">
+    <rect class="chip" width="114" height="28" rx="14"/><text class="c" x="12" y="19">create_task</text>
+    <rect class="chip" x="122" width="84" height="28" rx="14"/><text class="c" x="134" y="19">planner</text>
+    <rect class="chip" y="36" width="190" height="28" rx="14"/><text class="c" x="12" y="55">search / propose memory</text>
+    <rect class="no" y="84" width="218" height="28" rx="14"/><text class="cn" x="14" y="103">✕ read, edit, run, commit</text>
+  </g>
+  <text class="s" x="664" y="300">Watch progress in the Arcana tab;</text>
+  <text class="s" x="664" y="317">keep chatting meanwhile.</text>
+</svg>

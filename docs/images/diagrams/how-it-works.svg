@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" width="960" height="470" role="img" aria-labelledby="t d">
+  <title id="t">How Arcana works</title>
+  <desc id="d">You talk to the assistant in Chat. In Fast Development or Review it edits and runs code itself. In Delegate mode it files tasks on the board; the Supervisor assigns them to workers, workers build in a sandbox, and a QC reviewer checks the recorded build before a task counts as done. Memory, the code graph and the logs are shared by everyone.</desc>
+  <style>
+    .bg { fill: #ffffff; }
+    .card { fill: #f6f4fd; stroke: #d9d3f0; }
+    .you { fill: #ece7ff; stroke: #b9a8ff; }
+    .qc { fill: #e7f7ef; stroke: #9fd8b8; }
+    .shared { fill: #fff6e8; stroke: #f0d3a1; }
+    .h { font: 600 15px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #1b1534; }
+    .s { font: 400 12.5px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4b4566; }
+    .k { font: 600 11px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #7b61ff; letter-spacing: .06em; }
+    .line { stroke: #8f84b8; stroke-width: 1.6; fill: none; }
+    .dash { stroke: #b8b0d8; stroke-width: 1.4; fill: none; stroke-dasharray: 4 4; }
+    .arrow { fill: #8f84b8; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0f0d17; }
+      .card { fill: #1b1828; stroke: #383150; }
+      .you { fill: #241d42; stroke: #5d4bb0; }
+      .qc { fill: #142a20; stroke: #2f6b4c; }
+      .shared { fill: #2a2214; stroke: #6b5530; }
+      .h { fill: #ece9f7; } .s { fill: #b3adc9; } .k { fill: #a996ff; }
+      .line { stroke: #8076ad; } .arrow { fill: #8076ad; } .dash { stroke: #4a4366; }
+    }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0 0L10 5L0 10z"/></marker>
+  </defs>
+  <rect class="bg" width="960" height="470" rx="16"/>
+
+  <!-- You -->
+  <rect class="you" x="24" y="40" width="150" height="92" rx="12"/>
+  <text class="k" x="40" y="64">YOU</text>
+  <text class="h" x="40" y="88">Ask in Chat</text>
+  <text class="s" x="40" y="108">plain words, in</text>
+  <text class="s" x="40" y="124">several sessions</text>
+
+  <!-- Assistant -->
+  <rect class="card" x="214" y="28" width="230" height="116" rx="12"/>
+  <text class="k" x="230" y="52">CHAT ASSISTANT</text>
+  <text class="h" x="230" y="76">Pick a mode (PA menu)</text>
+  <text class="s" x="230" y="98">Fast Development · Review:</text>
+  <text class="s" x="230" y="114">edits and runs code itself</text>
+  <text class="s" x="230" y="134">Delegate: files tasks only</text>
+  <path class="line" d="M174 86H210" marker-end="url(#a)"/>
+
+  <!-- Direct path -->
+  <rect class="card" x="484" y="28" width="210" height="116" rx="12"/>
+  <text class="k" x="500" y="52">DIRECT</text>
+  <text class="h" x="500" y="76">Read, edit, build, test</text>
+  <text class="s" x="500" y="98">each write or run asks first;</text>
+  <text class="s" x="500" y="114">builds and tests run in</text>
+  <text class="s" x="500" y="130">the workspace sandbox</text>
+  <path class="line" d="M444 70H480" marker-end="url(#a)"/>
+  <text class="s" x="448" y="62" font-size="11">direct</text>
+
+  <!-- Board -->
+  <rect class="card" x="214" y="196" width="230" height="104" rx="12"/>
+  <text class="k" x="230" y="220">TASK BOARD</text>
+  <text class="h" x="230" y="244">Tasks with acceptance</text>
+  <text class="h" x="230" y="262">criteria and priority</text>
+  <text class="s" x="230" y="284">kept in local SQLite</text>
+  <path class="line" d="M329 144V192" marker-end="url(#a)"/>
+  <text class="s" x="338" y="174" font-size="11">Delegate: create_task</text>
+
+  <!-- Supervisor -->
+  <rect class="card" x="484" y="196" width="210" height="104" rx="12"/>
+  <text class="k" x="500" y="220">SUPERVISOR · EVERY MINUTE</text>
+  <text class="h" x="500" y="244">Assigns ready tasks</text>
+  <text class="s" x="500" y="266">answers worker requests,</text>
+  <text class="s" x="500" y="282">splits work into epics</text>
+  <path class="line" d="M444 248H480" marker-end="url(#a)"/>
+
+  <!-- Workers -->
+  <rect class="card" x="734" y="150" width="202" height="196" rx="12"/>
+  <text class="k" x="750" y="174">WORKERS</text>
+  <text class="h" x="750" y="198">Backend · Frontend</text>
+  <text class="h" x="750" y="218">Platform · MCP</text>
+  <text class="h" x="750" y="238">Cleanup</text>
+  <text class="s" x="750" y="262">each claims a task, works</text>
+  <text class="s" x="750" y="278">on a fleet branch, and runs</text>
+  <text class="s" x="750" y="294">build and tests in the</text>
+  <text class="s" x="750" y="310">sandbox; blocked work goes</text>
+  <text class="s" x="750" y="326">back as a request</text>
+  <path class="line" d="M694 248H730" marker-end="url(#a)"/>
+
+  <!-- QC -->
+  <rect class="qc" x="484" y="336" width="210" height="104" rx="12"/>
+  <text class="k" x="500" y="360">QC · EVERY 30 SECONDS</text>
+  <text class="h" x="500" y="384">Reviews the change</text>
+  <text class="s" x="500" y="406">reads the diff, runs the</text>
+  <text class="s" x="500" y="422">tests: pass → done</text>
+  <path class="line" d="M835 346V388H698" marker-end="url(#a)"/>
+  <path class="line" d="M484 388H448" marker-end="url(#a)"/>
+  <rect class="qc" x="270" y="358" width="174" height="60" rx="12"/>
+  <text class="h" x="286" y="384">Done</text>
+  <text class="s" x="286" y="404">or rejected → rework</text>
+
+  <!-- Shared -->
+  <rect class="shared" x="24" y="196" width="150" height="244" rx="12"/>
+  <text class="k" x="40" y="220">SHARED BY ALL</text>
+  <text class="h" x="40" y="246">Memory</text>
+  <text class="s" x="40" y="264">what it learned about</text>
+  <text class="s" x="40" y="280">you and the repo</text>
+  <text class="h" x="40" y="310">Code graph</text>
+  <text class="s" x="40" y="328">files, symbols, calls</text>
+  <text class="h" x="40" y="358">Logs</text>
+  <text class="s" x="40" y="376">every tool call, run</text>
+  <text class="s" x="40" y="392">and cost, traceable</text>
+  <text class="h" x="40" y="422">Daily spend cap</text>
+  <path class="dash" d="M174 300H210"/>
+</svg>
