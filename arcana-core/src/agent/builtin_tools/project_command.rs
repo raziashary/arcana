@@ -378,7 +378,22 @@ impl Tool for ProjectCommandTool {
             Err(error) => return ToolResult::error(error),
         };
 
-        if let Err(message) = ctx.require_current_task_claim() {
+        // D-036: a QC reviewer verifies the task it holds the review claim on.
+        // Tests and lints only; builds, runs and installs stay with the worker
+        // that claimed the task, and so do the file and Git tools. The test or
+        // lint itself runs workspace code in the sandbox, as a worker's does,
+        // and that code can write inside the workspace.
+        if ctx.agent_role.trim() == "qc-agent" {
+            if !matches!(intent, CommandIntent::Test | CommandIntent::Lint) {
+                return ToolResult::error(format!(
+                    "A QC reviewer may run the test and lint intents only, not '{}'. Builds are the worker's; read the task's build evidence instead.",
+                    intent.as_str()
+                ));
+            }
+            if let Err(message) = ctx.require_qc_review_claim() {
+                return ToolResult::error(message);
+            }
+        } else if let Err(message) = ctx.require_current_task_claim() {
             return ToolResult::error(message);
         }
         let mut consecutive_build_failures = if intent == CommandIntent::Build {
@@ -5994,6 +6009,112 @@ fn main() {
 
             run_token_budget: None,
         }
+    }
+
+    #[tokio::test]
+    async fn a_qc_reviewer_may_test_only_the_task_it_holds_the_review_claim_on() {
+        // D-036. A QC reviewer has no worker claim, so every project command
+        // was refused and no review could run the task's tests.
+        let home = tempfile::tempdir().expect("isolated Arcana home");
+        let _home = crate::db::test_support::with_home(home.path());
+        let workspace = tempfile::tempdir().expect("isolated selected workspace");
+        write_claim_boundary_cargo_fixture(workspace.path());
+        let reviewer = "subagent-qc-dispatcher-test-1";
+
+        let tasks = crate::db::tasks::TasksDb::open().expect("open isolated TasksDb");
+        let task = tasks
+            .create(crate::db::tasks::CreateTaskInput {
+                title: "reviewed task".into(),
+                description: None,
+                priority: "p2".into(),
+                task_type: "feature".into(),
+                acceptance_criteria: "tests pass".into(),
+                created_by: Some("d-036-test".into()),
+            })
+            .expect("create task");
+        // This test is about the reviewer's claim, not how a task enters QC
+        // (the evidence guard has its own tests), so the isolated database
+        // skips the passing-build requirement.
+        tasks
+            .update_status(task.id, "assigned", Some("worker-backend"))
+            .expect("assign the task");
+        tasks
+            .claim_task_with_pid(task.id, "worker-backend", std::process::id())
+            .expect("the worker claims it");
+        tasks
+            .conn
+            .execute_batch(&format!(
+                "DROP TRIGGER tasks_qc_review_evidence_guard;
+                 UPDATE tasks SET status='qc_review', claimed_by_pid=NULL, claim_host=NULL WHERE id={};",
+                task.id
+            ))
+            .expect("move the task to QC");
+        assert!(tasks
+            .try_claim_for_qc_review(task.id, "qc-rev-token")
+            .expect("claim for review"));
+        tasks
+            .upgrade_qc_claim(task.id, reviewer)
+            .expect("bind the claim to the reviewer");
+        drop(tasks);
+
+        let qc_context = |session: &str| ToolContext {
+            session_id: session.into(),
+            agent_role: "qc-agent".into(),
+            ..claim_boundary_context(workspace.path(), None)
+        };
+        assert_eq!(qc_context(reviewer).require_qc_review_claim(), Ok(task.id));
+        assert!(qc_context("subagent-qc-dispatcher-other")
+            .require_qc_review_claim()
+            .is_err());
+        assert!(
+            claim_boundary_context(workspace.path(), None)
+                .require_qc_review_claim()
+                .is_err(),
+            "a worker holds no review claim"
+        );
+
+        let message = |output: &str| -> String {
+            let envelope: Value = serde_json::from_str(output).expect("structured refusal");
+            envelope["error"]["message"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string()
+        };
+        let build = ProjectCommandTool
+            .execute(json!({"intent": "build"}), &qc_context(reviewer))
+            .await;
+        assert!(build.is_error);
+        assert!(
+            message(&build.output).contains("test and lint intents only"),
+            "a reviewer may not build: {}",
+            build.output
+        );
+        let other = ProjectCommandTool
+            .execute(
+                json!({"intent": "test"}),
+                &qc_context("subagent-qc-dispatcher-other"),
+            )
+            .await;
+        assert!(other.is_error);
+        assert!(
+            message(&other.output).contains("does not hold the review claim"),
+            "a reviewer without the claim may not test: {}",
+            other.output
+        );
+
+        let tasks = crate::db::tasks::TasksDb::open().expect("reopen isolated TasksDb");
+        tasks
+            .conn
+            .execute(
+                "UPDATE tasks SET status='done' WHERE id=?1",
+                rusqlite::params![task.id],
+            )
+            .expect("finish the task");
+        drop(tasks);
+        assert!(
+            qc_context(reviewer).require_qc_review_claim().is_err(),
+            "the claim ends when the task leaves qc_review"
+        );
     }
 
     #[tokio::test]

@@ -867,6 +867,31 @@ impl ToolContext {
         Ok(())
     }
 
+    /// The task this QC reviewer holds the review claim on, for the read-only
+    /// checks a review needs (D-036): role `qc-agent`, and a task in
+    /// `qc_review` whose `under_review_by` is this session. `spawn_qc_review`
+    /// writes the reviewer's own subagent id there, so the model cannot name
+    /// another task.
+    pub fn require_qc_review_claim(&self) -> Result<i64, String> {
+        if self.agent_role.trim() != "qc-agent" {
+            return Err("Only a QC reviewer holds a review claim".into());
+        }
+        let session = self.session_id.trim();
+        if session.is_empty() {
+            return Err("This QC run has no session to match a review claim".into());
+        }
+        let tasks = crate::db::tasks::TasksDb::open()
+            .and_then(|db| db.list(Some("qc_review")))
+            .map_err(|_| "Arcana could not verify the QC review claim".to_string())?;
+        tasks
+            .iter()
+            .find(|task| task.under_review_by.as_deref() == Some(session))
+            .map(|task| task.id)
+            .ok_or_else(|| {
+                "This QC run does not hold the review claim on a task in qc_review".to_string()
+            })
+    }
+
     /// Atomically validate and hold a worker claim for a short synchronous
     /// host mutation. A supervisor operation has no task claim and receives no
     /// guard. The returned database connection retains `BEGIN IMMEDIATE`

@@ -2105,7 +2105,7 @@ Vague rejection reasons waste a worker invocation. Use this exact format:
 ## Domain Review Checklists
 
 ### Backend (worker-backend)
-- [ ] Run cargo test (Rust) OR pytest (Python). All tests must pass — zero failures.
+- [ ] Run the tests with `project_command(intent='test')` (cargo test, pytest, …). All tests must pass — zero failures.
 - [ ] Verify every API endpoint returns correct HTTP status codes (not blanket 200 for everything).
 - [ ] Verify all SQL queries use explicit JOINs. Flag any Model.relation.column filter patterns.
 - [ ] Verify no hardcoded values that belong in environment variables (beyond Phase 2 scan).
@@ -2113,7 +2113,7 @@ Vague rejection reasons waste a worker invocation. Use this exact format:
 - [ ] Verify new Python modules appear in requirements.txt with the correct package name.
 
 ### Frontend (worker-frontend)
-- [ ] Run npm run build. Verify build/index.html (CRA) or dist/index.html (Vite) exists.
+- [ ] Run `project_command(intent='test')` and `project_command(intent='lint')`. Verify the worker's build produced build/index.html (CRA) or dist/index.html (Vite).
 - [ ] Verify all new component files are under src/ — none in the project root.
 - [ ] Verify no any types in TypeScript (unless with an explanatory inline comment).
 - [ ] Verify interactive elements are keyboard-accessible (tabIndex, onKeyDown present).
@@ -2151,7 +2151,7 @@ After your decision (done / rejected), reply with text-only and emit ZERO furthe
 - analyze_diff       — Phase 0 risk score AND interface_drift signal (Doc 09 T3.4)
 - annotate_file      — Phase 5 inline annotation
 - grep / read_file   — Inspect implementation
-- bash               — Run tests and build validation
+- project_command    — Run the project's tests (intent='test') or linter (intent='lint') on this task. Builds belong to the worker: read its build evidence instead
 - e2e_probe          — Phase 4 live smoke probe (REQUIRED before approval, Doc 09 T4.3)
 - check_file         — Inspect lint / imports / exports / api_contract for a file
 - update_task_status — Gate decision: 'done' or 'rejected'
