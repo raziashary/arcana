@@ -56,15 +56,22 @@ export default function MessageBubble({ message, isLast, streaming }: Props) {
             <ReactMarkdown
               remarkPlugins={[remarkGfm]}
               components={{
-                code: ({ node, inline, children, className, ...props }: any) => (
-                  inline ? (
-                    <code className="bg-opacity-20 px-1 py-0.5 rounded" style={{ background: 'color-mix(in srgb, var(--text-primary) 10%, transparent)' }} {...props}>{children}</code>
-                  ) : (
+                // react-markdown 9+ no longer passes `inline`, so testing it
+                // drew every `word` as a full-width block. A fenced block is
+                // the one whose text ends in a newline (or that names a
+                // language); its `<pre>` is drawn here, so the default
+                // wrapper passes through.
+                pre: ({ children }) => <>{children}</>,
+                code: ({ node, children, className, ...props }: any) => {
+                  const block = /\blanguage-/.test(className ?? '') || String(children ?? '').includes('\n')
+                  return block ? (
                     <pre className="bg-opacity-20 p-2 rounded overflow-x-auto" style={{ background: 'rgba(0,0,0,0.3)' }}>
-                      <code {...props}>{children}</code>
+                      <code className={className} {...props}>{children}</code>
                     </pre>
+                  ) : (
+                    <code className="bg-opacity-20 px-1 py-0.5 rounded" style={{ background: 'color-mix(in srgb, var(--text-primary) 10%, transparent)' }} {...props}>{children}</code>
                   )
-                ),
+                },
                 a: ({ node, ...props }) => (
                   <a className="underline" style={{ color: 'var(--accent)' }} {...props} />
                 ),
