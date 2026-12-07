@@ -366,13 +366,11 @@ impl Tool for UpdateTaskStatusTool {
         // BUG-004 — QC decision toast event.
         // When a task moves from qc_review → done / rejected, the QC agent has
         // rendered its verdict. Surface it as a toast so the user sees progress.
-        if matches!(task.status.as_str(), "qc_review")
-            && matches!(status.as_str(), "done" | "rejected")
-        {
+        if let Some(decision) = qc_decision(task.status.as_str(), &status) {
             crate::events::emit_qc_decision(crate::events::QcDecisionPayload {
                 task_id: id,
                 task_title: task.title.clone(),
-                decision: status.clone(),
+                decision: decision.to_string(),
                 rejection_reason: rejection_reason.clone(),
                 worker_slug: assigned_worker.clone().unwrap_or_else(|| "qc-agent".into()),
             });
@@ -448,6 +446,22 @@ pub(crate) fn promotes_on_behalf_of_others(role: &str) -> bool {
     is_qc_reviewer(role) || role == "supervisor"
 }
 
+/// The QC verdict a status change records, in the `qc:decision` payload's
+/// vocabulary ("approved" | "rejected"): only a move out of `qc_review` is one.
+/// The frontend toasts "QC passed" on "approved" and "QC rejected" on anything
+/// else, so passing the raw status ("done") through showed every pass as a
+/// rejection.
+fn qc_decision(from: &str, to: &str) -> Option<&'static str> {
+    if from != "qc_review" {
+        return None;
+    }
+    match to {
+        "done" => Some("approved"),
+        "rejected" => Some("rejected"),
+        _ => None,
+    }
+}
+
 fn is_qc_reviewer(role: &str) -> bool {
     role.starts_with("qc-") || role.starts_with("subagent-qc-dispatcher")
 }
@@ -471,7 +485,9 @@ fn unblock_completed_task(
 
 #[cfg(test)]
 mod qc_gate_tests {
-    use super::{promotes_on_behalf_of_others, unblock_completed_task, UpdateTaskStatusTool};
+    use super::{
+        promotes_on_behalf_of_others, qc_decision, unblock_completed_task, UpdateTaskStatusTool,
+    };
     use crate::agent::permission::PermissionMode;
     use crate::agent::tool_trait::{Tool, ToolContext};
     use crate::db::tasks::{CreatePhasedTaskInput, CreateTaskInput, TasksDb};
@@ -817,6 +833,14 @@ mod qc_gate_tests {
     #[test]
     fn the_supervisor_may_promote_work_it_did_not_build() {
         assert!(promotes_on_behalf_of_others("supervisor"));
+    }
+
+    #[test]
+    fn a_qc_pass_is_reported_as_approved_not_as_its_status() {
+        assert_eq!(qc_decision("qc_review", "done"), Some("approved"));
+        assert_eq!(qc_decision("qc_review", "rejected"), Some("rejected"));
+        assert_eq!(qc_decision("qc_review", "needs_info"), None);
+        assert_eq!(qc_decision("in_progress", "done"), None);
     }
 
     #[test]
