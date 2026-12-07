@@ -88,19 +88,19 @@ fn worker_run_budget(
     }
 }
 
-/// Tools a default fleet worker is never offered.
+/// Tools a default fleet worker or QC agent is never offered.
 const FLEET_WORKER_HIDDEN_TOOLS: &[&str] = &["bash"];
 
-/// The shipped `worker-*` recipes; the supervisor and QC agents keep their tools.
 /// Tools a spawn tool withholds from the children of `parent_role` (`W9`).
 ///
-/// A default Fleet worker never gets `bash`, so neither may a subagent it
-/// spawns. The child's own role is `subagent`, so its children are covered by
-/// the same rule: the restriction follows the chain instead of lasting one
-/// generation. (This also withholds `bash` from grandchildren of an
-/// interactive parent, which is the safe side of the trade.)
+/// A default Fleet worker or QC agent never gets `bash`, so neither may a
+/// subagent it spawns (QC's reviewers included). The child's own role is
+/// `subagent` or `qc-agent`, so its children are covered by the same rule: the
+/// restriction follows the chain instead of lasting one generation. (This also
+/// withholds `bash` from grandchildren of an interactive parent, which is the
+/// safe side of the trade.)
 pub(crate) fn tools_withheld_from_children_of(parent_role: &str) -> Vec<String> {
-    if is_default_fleet_worker(parent_role) || parent_role == "subagent" {
+    if is_unattended_fleet_role(parent_role) || parent_role == "subagent" {
         FLEET_WORKER_HIDDEN_TOOLS
             .iter()
             .map(|tool| (*tool).to_string())
@@ -110,8 +110,15 @@ pub(crate) fn tools_withheld_from_children_of(parent_role: &str) -> Vec<String> 
     }
 }
 
-fn is_default_fleet_worker(worker_slug: &str) -> bool {
-    worker_slug.starts_with("worker-")
+/// The shipped `worker-*` recipes and the QC agents (`qc-agent`,
+/// `qc-dispatcher`). They only ever run on a schedule, and `bash` asks for a
+/// per-call approval even in Autonomous mode, which nobody can give to a
+/// background run: the prompt is never shown and is refused after
+/// `PERMISSION_TIMEOUT`. Workers have typed tools for builds, tests and Git
+/// instead (`W9`), and QC reviews with them too (D-035). The Supervisor keeps
+/// `bash` because the interactive assistant shares its role.
+fn is_unattended_fleet_role(worker_slug: &str) -> bool {
+    worker_slug.starts_with("worker-") || worker_slug.starts_with("qc-")
 }
 
 fn worker_output_token_limit(worker_slug: &str) -> Option<u32> {
@@ -696,9 +703,9 @@ impl RecipeRunner {
                 Some(limit) => engine.with_output_token_limit(limit),
                 None => engine,
             };
-            // `W9`: a default worker has typed tools for builds, tests and Git,
-            // so the free-form shell is not offered to it at all.
-            let engine = if is_default_fleet_worker(worker_slug) {
+            // `W9`, D-035: a default worker or QC agent has typed tools for
+            // builds, tests and Git, so the free-form shell is not offered to it.
+            let engine = if is_unattended_fleet_role(worker_slug) {
                 engine.without_tools(FLEET_WORKER_HIDDEN_TOOLS)
             } else {
                 engine
@@ -4983,14 +4990,23 @@ mod withheld_tools_tests {
 
     #[test]
     fn a_default_workers_children_and_grandchildren_never_get_bash() {
-        for parent in ["worker-backend", "worker-frontend", "worker-x", "subagent"] {
+        // QC reviewers (D-035): a QC review subagent asked for `bash`, nobody
+        // could answer from a background run, and the review stalled 300 s.
+        for parent in [
+            "worker-backend",
+            "worker-frontend",
+            "worker-x",
+            "subagent",
+            "qc-agent",
+            "qc-dispatcher",
+        ] {
             assert_eq!(
                 tools_withheld_from_children_of(parent),
                 ["bash"],
                 "{parent}"
             );
         }
-        for parent in ["supervisor", "pa", "qc-agent", "qc-dispatcher", ""] {
+        for parent in ["supervisor", "pa", ""] {
             assert!(
                 tools_withheld_from_children_of(parent).is_empty(),
                 "{parent}"
