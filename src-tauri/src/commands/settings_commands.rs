@@ -19,7 +19,12 @@ pub struct ProviderInfo {
     pub name: String,
     pub status: ProviderStatus,
     pub models: Vec<ModelInfo>,
+    /// A key for this provider is in the vault.
     pub has_key: bool,
+    /// Whether the provider needs a key at all. `false` for `claude-cli`,
+    /// which runs on the signed-in Claude Code CLI (D-032); Settings shows
+    /// the sign-in check instead of a key box for it.
+    pub requires_key: bool,
 }
 
 #[tauri::command]
@@ -46,6 +51,7 @@ fn supported_provider_labels() -> Result<Vec<(&'static str, &'static str)>> {
                 "openai" => "OpenAI",
                 "google" => "Google",
                 "groq" => "Groq",
+                "claude-cli" => "Claude CLI",
                 other => {
                     return Err(ArcanaError::Provider(format!(
                         "Settings has no display label for supported provider '{other}'"
@@ -62,7 +68,9 @@ fn build_provider_info(id: &str, name: &str) -> Result<ProviderInfo> {
     // P2-70. `VaultManager::get(..).is_some()` pulled the plaintext key out of
     // the keychain to compute a boolean and dropped it unzeroized — on every
     // Settings render, once per provider. `exists` overwrites it instead.
-    let has_key = VaultManager::exists(&provider_key(id))?;
+    let requires_key = arcana_core::provider::factory::requires_key(id);
+    // A keyless provider never has a vault entry to probe for.
+    let has_key = requires_key && VaultManager::exists(&provider_key(id))?;
 
     // P2-53/P2-23. This used to be a hand-rolled copy of the provider match;
     // it now goes through the factory (see the comment at the top of
@@ -78,6 +86,7 @@ fn build_provider_info(id: &str, name: &str) -> Result<ProviderInfo> {
         status: ProviderStatus::Disconnected,
         models,
         has_key,
+        requires_key,
     })
 }
 
@@ -93,7 +102,7 @@ pub async fn test_provider_connection(provider: String) -> Result<ProviderStatus
 
     #[cfg(not(feature = "e2e-ipc-receipt"))]
     {
-        let key = VaultManager::get(&provider_key(&provider))?
+        let key = arcana_core::provider::factory::stored_credential(&provider)?
             .ok_or_else(|| ArcanaError::Provider("No API key stored for provider".into()))?;
 
         let candidate = arcana_core::provider::factory::build(&provider, key)?;
@@ -310,6 +319,7 @@ mod provider_list_tests {
             supported_provider_labels().expect("Settings provider labels"),
             vec![
                 ("anthropic", "Anthropic"),
+                ("claude-cli", "Claude CLI"),
                 ("google", "Google"),
                 ("groq", "Groq"),
                 ("openai", "OpenAI"),

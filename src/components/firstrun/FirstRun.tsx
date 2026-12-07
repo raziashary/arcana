@@ -83,9 +83,12 @@ export default function FirstRun() {
 
   useEffect(() => { void loadWorkspaceDir() }, [loadWorkspaceDir])
 
+  // The key step lists only providers that take a key; the Claude CLI
+  // (D-032) has none to enter and is chosen under Settings, Providers.
+  const keyProviders = useMemo(() => providers.filter(p => p.requires_key !== false), [providers])
   const selected = useMemo(
-    () => providers.find(p => p.id === providerId) ?? providers.find(p => p.has_key) ?? providers[0],
-    [providers, providerId],
+    () => keyProviders.find(p => p.id === providerId) ?? keyProviders.find(p => p.has_key) ?? keyProviders[0],
+    [keyProviders, providerId],
   )
   if (!selected) return null
 
@@ -204,7 +207,7 @@ export default function FirstRun() {
                 onChange={e => { setProviderId(e.target.value); setKeyNote(null) }}
                 style={field}
               >
-                {providers.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                {keyProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
               <div className="flex" style={{ gap: 8 }}>
                 <input

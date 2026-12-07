@@ -9,7 +9,6 @@ use crate::agent::permission::{PendingPermissions, PermissionMode, PermissionRes
 use crate::errors::{ArcanaError, Result};
 use crate::session::{manager::SessionManager, types::Message};
 use crate::state::AppState;
-use crate::vault::keychain::{provider_key, VaultManager};
 
 /// The legal `pa_mode` strings, in one place.
 ///
@@ -109,11 +108,8 @@ pub async fn send_message(
         (p, m)
     };
 
-    // Load API key from vault. Every supported provider needs one; the
-    // keyless local-provider branch went with Ollama (P2-11).
-    // Every supported provider takes a key; the keyless branch went with
-    // Ollama (P2-11).
-    let api_key = VaultManager::get(&provider_key(&provider_id))?
+    // The vault key, or an empty credential for a keyless provider (D-032).
+    let api_key = arcana_core::provider::factory::stored_credential(&provider_id)?
         .ok_or_else(|| ArcanaError::Agent(format!("No API key for provider '{provider_id}'")))?;
 
     // Load session history

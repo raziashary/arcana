@@ -9,7 +9,6 @@ use crate::provider::traits::Provider;
 use crate::recipes::parser::{parse_recipe, save_recipe};
 use crate::recipes::{self, recipes_dir, Recipe};
 use crate::state::AppState;
-use crate::vault::keychain::{provider_key, VaultManager};
 use arcana_core::egress_consent::{
     provider_destination, ConsentProvider, WorkspaceEgressConsentDb,
 };
@@ -244,9 +243,8 @@ pub async fn generate_recipe_yaml(
         (p, m)
     };
 
-    // Every supported provider takes a key; the keyless branch went with
-    // Ollama (P2-11).
-    let api_key = VaultManager::get(&provider_key(&provider_id))?
+    // The vault key, or an empty credential for a keyless provider (D-032).
+    let api_key = arcana_core::provider::factory::stored_credential(&provider_id)?
         .ok_or_else(|| ArcanaError::Agent(format!("No API key for provider '{provider_id}'")))?;
 
     let inner: Arc<dyn Provider> =

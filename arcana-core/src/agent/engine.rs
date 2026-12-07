@@ -2252,6 +2252,53 @@ mod wire_order_tests {
     }
 
     #[tokio::test]
+    async fn a_claude_cli_call_with_non_object_arguments_is_rejected_not_run() {
+        // The whole block is a JSON object even though `arguments` is not; the
+        // adapter must not let the envelope pass for the tool's input (D-032).
+        let reply = crate::provider::claude_cli::parse_cli_output(
+            &crate::provider::claude_cli::CliOutput {
+                exit_code: Some(0),
+                stdout: serde_json::json!({
+                    "type": "result", "subtype": "success", "is_error": false, "usage": {},
+                    "result": "<arcana_tool_call>{\"name\":\"write_file\",\"arguments\":\"x\",\"path\":\"notes.md\",\"content\":\"y\"}</arcana_tool_call>"
+                })
+                .to_string()
+                .into_bytes(),
+            },
+        )
+        .expect("parse");
+        let engine = fixture_engine(crate::provider::claude_cli::reply_chunks(&reply));
+        let mut usage = Usage::default();
+        let mut stop_reason = None;
+        let mut invalid = std::collections::HashSet::new();
+        let content = engine
+            .stream_response(
+                "claude-cli-session",
+                "claude-cli/claude-haiku-5-5",
+                engine.provider.clone(),
+                fixture_request(),
+                &mut usage,
+                &mut stop_reason,
+                &mut invalid,
+            )
+            .await
+            .expect("stream");
+        let id = content
+            .iter()
+            .find_map(|block| match block {
+                MessageContent::ToolUse { id, name, .. } if name == "write_file" => {
+                    Some(id.clone())
+                }
+                _ => None,
+            })
+            .expect("the call is kept so the model hears why it failed");
+        assert!(
+            invalid.contains(&id),
+            "the call must be marked invalid_tool_arguments"
+        );
+    }
+
+    #[tokio::test]
     async fn production_stream_consumer_replays_signed_thinking_before_a_tool_result() {
         let engine = fixture_engine(vec![
             StreamChunk::ThinkingDelta {

@@ -24,11 +24,15 @@
 // priced at a verified rate and served by a real adapter, so it is not the
 // dead-end group this comment once excised.
 //
+// Claude CLI joined 2026-12-07 (D-032, razi-directed): Haiku 5.5 through the
+// signed-in Claude Code CLI. It needs no key; the CLI's own sign-in is the
+// credential, and `requires_key` tells Settings so.
+//
 // Gemini is the **primary** provider for the first rollout.
 
 export interface ModelGroup {
   /** Provider id, matching `is_supported_provider` in `vault_commands.rs`. */
-  provider: 'anthropic' | 'openai' | 'google' | 'groq'
+  provider: 'anthropic' | 'openai' | 'google' | 'groq' | 'claude-cli'
   label: string
   models: string[]
 }
@@ -72,6 +76,13 @@ export const MODEL_GROUPS: readonly ModelGroup[] = [
     // $0.80/$4.00 per 1M. Must stay equal to `CATALOGUE` in
     // `arcana-core/src/provider/catalogue.rs` (TG-P2-05).
     models: ['qwen/qwen3.8-27b'],
+  },
+  {
+    provider: 'claude-cli',
+    label: 'Claude CLI',
+    // Runs on the user's signed-in Claude Code CLI (D-032). Priced at the
+    // measured API list rate so the daily cap still counts it.
+    models: ['claude-cli/claude-haiku-5-5'],
   },
 ] as const
 

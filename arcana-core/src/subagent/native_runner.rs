@@ -32,7 +32,6 @@ use crate::agent::PAMode;
 use crate::errors::{ArcanaError, Result};
 use crate::provider::Provider;
 use crate::state::app_state::AppState;
-use crate::vault::keychain::{provider_key, VaultManager};
 
 use super::types::{SubagentConfig, SubagentEvent, SubagentResult, SubagentStatus};
 use crate::state::lock::LockTolerant;
@@ -388,10 +387,9 @@ fn build_provider(
     provider_id: &str,
     state: Arc<std::sync::Mutex<AppState>>,
 ) -> Result<Arc<dyn Provider>> {
-    // Every supported provider takes a key. The local-provider branch went
-    // with Ollama (P2-11) — there is no keyless provider any more, so the
-    // absence of a key is now unconditionally an error rather than a case.
-    let api_key = VaultManager::get(&provider_key(provider_id))?.ok_or_else(|| {
+    // `stored_credential` answers for keyless providers too (D-032), so a
+    // missing key is an error only for a provider that takes one.
+    let api_key = crate::provider::factory::stored_credential(provider_id)?.ok_or_else(|| {
         ArcanaError::Agent(format!(
             "No API key stored for provider '{provider_id}' — set it in Settings"
         ))

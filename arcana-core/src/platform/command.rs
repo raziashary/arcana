@@ -211,7 +211,7 @@ pub fn resolve_program(toolchain: Toolchain) -> String {
 }
 
 #[cfg(unix)]
-fn find_unix_program(name: &str) -> Option<PathBuf> {
+pub(crate) fn find_unix_program(name: &str) -> Option<PathBuf> {
     use std::os::unix::fs::PermissionsExt;
 
     std::env::split_paths(&std::env::var_os("PATH")?).find_map(|directory| {
@@ -223,7 +223,7 @@ fn find_unix_program(name: &str) -> Option<PathBuf> {
 
 /// Find `name.<ext>` on PATH, trying each extension in order.
 #[cfg_attr(not(windows), allow(dead_code))]
-fn find_on_path(name: &str, extensions: &[&str]) -> Option<PathBuf> {
+pub(crate) fn find_on_path(name: &str, extensions: &[&str]) -> Option<PathBuf> {
     let path_var = std::env::var_os("PATH")?;
     for dir in std::env::split_paths(&path_var) {
         for ext in extensions {

@@ -100,10 +100,8 @@ async fn run_epic(args: RunArgs, ctx: OutputContext) -> Result<()> {
         .clone()
         .ok_or_else(|| anyhow!("No provider is selected; configure Gemini in Arcana Settings or pass --provider google"))?;
     if !offline_test {
-        let key_available = arcana_core::vault::keychain::VaultManager::get(
-            &arcana_core::vault::keychain::provider_key(&provider_id),
-        )?
-        .is_some();
+        let key_available =
+            arcana_core::provider::factory::stored_credential(&provider_id)?.is_some();
         if !key_available {
             bail!(
                 "No API key is stored for provider '{provider_id}'. Configure it in Arcana Settings before running the production Fleet"

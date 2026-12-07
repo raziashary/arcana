@@ -278,6 +278,24 @@ const PRICES: &[(&str, ModelPrice)] = &[
             changes_on: None,
         },
     ),
+    // Claude CLI (D-032) — Haiku 5.5 through the signed-in Claude Code CLI.
+    // Subscription calls are not billed per token; this is the notional cost
+    // at the API list rate, so the daily cap and the Dashboard still count
+    // them. Verified 2026-12-07 by measurement, not documentation: the CLI
+    // reports `total_cost_usd` with `costBasis: "list"`, and three real calls
+    // solve to exactly these rates (the cache write is the 1-hour write the
+    // CLI uses).
+    (
+        "claude-cli/claude-haiku-5-5",
+        ModelPrice {
+            input: 0.10,
+            output: 0.50,
+            cached_read: 0.01,
+            cache_write: 0.20,
+            tier: None,
+            changes_on: None,
+        },
+    ),
 ];
 
 /// The price for a model, or an error naming it.
@@ -521,6 +539,16 @@ mod tests {
         // And a cached read (should it ever occur) is billed at the full
         // input rate, because Groq publishes no cached-token discount.
         assert_eq!(price_for("qwen/qwen3.8-27b").unwrap().cached_read, 0.80);
+    }
+
+    #[test]
+    fn claude_cli_prices_a_recorded_call_to_the_cost_the_cli_reported() {
+        // A real Haiku 5.5 call through the CLI (2026-12-07): 2 fresh input,
+        // 889 cache-read, 715 cache-write and 196 output tokens, which the CLI
+        // reported as `total_cost_usd: 0.00025009`.
+        let u = usage(2, 889, 715, 196);
+        let cost = cost_usd("claude-cli/claude-haiku-5-5", &u).unwrap();
+        assert!((cost - 0.000_250_09).abs() < 1e-12, "{cost}");
     }
     #[test]
     fn a_scheduled_price_change_has_not_silently_passed() {

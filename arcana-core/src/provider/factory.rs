@@ -65,13 +65,37 @@ pub fn build_inner(provider_id: &str, api_key: String) -> Result<Arc<dyn Provide
         "openai" => Arc::new(OpenAIProvider::new(api_key)),
         "google" => Arc::new(GoogleProvider::new(api_key)),
         "groq" => Arc::new(super::groq::GroqProvider::new(api_key)),
+        // Keyless (D-032): the signed-in CLI holds its own credentials, and
+        // `stored_credential` hands this arm an empty string.
+        "claude-cli" => Arc::new(super::claude_cli::ClaudeCliProvider::new()),
         other => {
             return Err(ArcanaError::Provider(format!(
-                "Unknown provider '{other}'. Arcana supports anthropic, openai, google and groq."
+                "Unknown provider '{other}'. Arcana supports anthropic, openai, google, groq and claude-cli."
             )));
         }
     };
     Ok(inner)
+}
+
+/// Whether `provider_id` needs an API key in the vault.
+///
+/// Every provider did until D-032: `claude-cli` runs on the signed-in Claude
+/// Code CLI, which keeps its own credentials, so Arcana stores none for it.
+pub fn requires_key(provider_id: &str) -> bool {
+    provider_id != super::claude_cli::PROVIDER_ID
+}
+
+/// The credential to `build` `provider_id` with: the vault key, or an empty
+/// string for a provider that takes none. `Ok(None)` means a key is required
+/// and none is stored; callers word that error for their own context.
+///
+/// The one place a caller gets a credential, so a keyless provider is not
+/// refused by a caller that still assumes every provider has a key.
+pub fn stored_credential(provider_id: &str) -> Result<Option<String>> {
+    if !requires_key(provider_id) {
+        return Ok(Some(String::new()));
+    }
+    crate::vault::keychain::VaultManager::get(&crate::vault::keychain::provider_key(provider_id))
 }
 
 /// Every provider id the application supports.
@@ -116,7 +140,13 @@ mod tests {
     /// their own adapter directly and are not dispatch copies.
     #[test]
     fn provider_dispatch_has_exactly_one_construction_site() {
-        const PROVIDER_IDS: [&str; 4] = ["\"anthropic\"", "\"openai\"", "\"google\"", "\"groq\""];
+        const PROVIDER_IDS: [&str; 5] = [
+            "\"anthropic\"",
+            "\"openai\"",
+            "\"google\"",
+            "\"groq\"",
+            "\"claude-cli\"",
+        ];
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
         let mut offenders = Vec::new();
         let mut files = Vec::new();
@@ -184,10 +214,26 @@ mod tests {
     fn the_supported_set_is_exactly_the_shipped_providers() {
         // Groq joined 2026-10-17 (razi-ruled): `qwen/qwen3.8-27b`, the model
         // Groq documents as the successor to the deprecated qwen3.6-27b.
+        // Claude CLI joined 2026-12-07 (D-032, razi-directed).
         assert_eq!(
             supported_ids(),
-            vec!["anthropic", "google", "groq", "openai"]
+            vec!["anthropic", "claude-cli", "google", "groq", "openai"]
         );
+    }
+
+    #[test]
+    fn only_the_cli_provider_is_keyless_and_it_needs_no_vault_entry() {
+        for id in supported_ids() {
+            assert_eq!(requires_key(id), id != "claude-cli", "{id}");
+        }
+        // Answered without touching the keychain.
+        assert_eq!(
+            stored_credential("claude-cli").unwrap(),
+            Some(String::new())
+        );
+        // An unknown id is not keyless: it falls to the vault and then to the
+        // factory's refusal, never to a silent empty credential.
+        assert!(requires_key("ollama"));
     }
 
     #[test]

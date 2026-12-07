@@ -4,7 +4,6 @@
 
 use super::super::tool_trait::{Tool, ToolContext, ToolResult};
 use crate::diff_analysis::DiffAnalyzer;
-use crate::vault::keychain::{provider_key, VaultManager};
 use async_trait::async_trait;
 use serde_json::{json, Value};
 use std::sync::Arc;
@@ -339,7 +338,7 @@ fn build_analyzer_from_vault(workspace: &std::path::Path) -> crate::errors::Resu
             ))
         })?;
 
-    let api_key = VaultManager::get(&provider_key(&provider_id))?
+    let api_key = crate::provider::factory::stored_credential(&provider_id)?
         .ok_or_else(|| ArcanaError::Agent(format!("No API key for provider '{provider_id}'")))?;
 
     // Built through the shared factory, which applies the daily ceiling. This

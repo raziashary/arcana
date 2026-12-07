@@ -148,9 +148,11 @@ pub fn hook_destination(hook_id: &str) -> Result<String> {
 
 fn validate_destination(destination: &str) -> Result<String> {
     match destination {
-        "provider:anthropic" | "provider:google" | "provider:openai" | "provider:groq" => {
-            Ok(destination.to_string())
-        }
+        "provider:anthropic"
+        | "provider:google"
+        | "provider:openai"
+        | "provider:groq"
+        | "provider:claude-cli" => Ok(destination.to_string()),
         "mcp:github-mcp" => Ok(destination.to_string()),
         _ => {
             // A hook destination is per-hook rather than a fixed literal, so the
@@ -716,5 +718,19 @@ mod hook_destination_tests {
         // cannot be used to register an endpoint the product would never grant.
         assert!(hook_destination("https://example.com/x").is_err());
         assert!(hook_destination("../../etc/passwd").is_err());
+    }
+
+    #[test]
+    fn every_supported_provider_has_a_consent_destination_and_others_do_not() {
+        // A provider missing here is refused at the consent check on its first
+        // call, after Settings has already offered it.
+        for id in crate::provider::factory::supported_ids() {
+            assert_eq!(
+                provider_destination(id).unwrap(),
+                format!("provider:{id}"),
+                "{id} has no egress destination"
+            );
+        }
+        assert!(provider_destination("ollama").is_err());
     }
 }

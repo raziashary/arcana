@@ -37,7 +37,10 @@ export interface ProviderInfo {
   name:    string
   status:  'connected' | 'disconnected' | 'testing' | string
   models:  ModelInfo[]
+  /** A key for this provider is in the vault. */
   has_key: boolean
+  /** False for a provider that needs no key (the Claude CLI, D-032). Absent means true. */
+  requires_key?: boolean
 }
 
 export interface ModelInfo {

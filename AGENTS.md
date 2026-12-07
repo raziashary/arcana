@@ -61,9 +61,10 @@ Providers are a four-file contract: `arcana-core/src/provider/{factory,catalogue
 the adapter itself, and `src/data/models.ts`. Constraints:
 
 - `catalogue.rs` and `src/data/models.ts::MODEL_GROUPS` must be exactly equal (`TG-P2-05` fails the build otherwise).
-- Every offered model must have a verified price in `src-shared/src/cost/pricing.rs`, or be declared in `catalogue.rs::UNPRICED` (unpriced = invisible to the daily spend cap = effectively uncapped).
+- Every offered model must have a verified price in `arcana-core/src/cost/pricing.rs`, or be declared in `catalogue.rs::UNPRICED` (unpriced = invisible to the daily spend cap = effectively uncapped).
 - Provider construction goes through `provider::factory::build` — never a new match-on-string copy.
 - Keys live in the OS keychain via the vault; storage validates against the live provider first. Keys go in **headers**, never URLs; provider error bodies are never echoed raw into errors or telemetry.
+- Callers get a credential only through `provider::factory::stored_credential`. One provider is keyless: `claude-cli` (D-032) runs `claude -p` on the signed-in Claude Code CLI, with tool calls prompted as `<arcana_tool_call>` blocks. It is found via `ARCANA_CLAUDE_CLI`, then PATH, then `~/.local/bin`; its live test is opt-in (`ARCANA_LIVE_CLAUDE_CLI=1 cargo test -p arcana-core claude_cli_live -- --ignored`) and runs on the subscription, not API billing.
 - `.env` holds live testing keys (e.g. `GOOGLE_API_KEY`) for gated live smoke tests. Never commit it, never leak it into logs or error strings, and enable live/billable tests explicitly only.
 
 ## Commits and pushes

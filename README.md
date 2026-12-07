@@ -35,7 +35,7 @@ flowchart LR
     CLI["arcanactl<br/>src-cli/"] --> Core
     Core --> Shared["Shared types and data access<br/>src-shared/"]
     Host --> Vault["OS credential store"]
-    Core --> Providers["Google · Anthropic · OpenAI · Groq"]
+    Core --> Providers["Google · Anthropic · OpenAI · Groq · Claude CLI"]
 ```
 
 | Path | What it holds |

@@ -188,7 +188,7 @@ export function WorkspaceEgressConsentCard() {
       {!ws.workspaceDir ? (
         <div className="font-sans text-xs" style={{ color: 'var(--text-3)' }}>Select a workspace to manage consent.</div>
       ) : <>
-      {settings.providers.filter(provider => provider.has_key).map(provider => (
+      {settings.providers.filter(provider => provider.has_key || provider.requires_key === false).map(provider => (
         <div key={provider.id} className="flex items-center justify-between gap-3">
           <span className="font-sans text-xs" style={{ color: 'var(--text-2)' }}>{provider.name}</span>
           <button
@@ -1262,6 +1262,10 @@ function ProviderCard({ providerId }: { providerId: string }) {
   const isActive      = store.activeProvider === providerId
   const displayName   = provider.name
   const hasKey        = provider.has_key
+  // D-032: a keyless provider (the Claude CLI) is usable without a stored key;
+  // it shows the sign-in check and the model list instead of a key box.
+  const keyless       = provider.requires_key === false
+  const usable        = hasKey || keyless
   const defaultModel  = provider.models[1]?.id ?? provider.models[0]?.id ?? ''
 
   // P2-72. Three defects lived in the previous nine lines:
@@ -1348,7 +1352,7 @@ function ProviderCard({ providerId }: { providerId: string }) {
         <div className="flex items-center gap-2">
           <span
             className="w-1.5 h-1.5 rounded-full shrink-0"
-            style={{ background: hasKey ? 'var(--aqua)' : 'var(--border-primary)' }}
+            style={{ background: usable ? 'var(--aqua)' : 'var(--border-primary)' }}
           />
           <span className="font-sans text-xs" style={{ color: 'var(--text-1)' }}>
             {displayName}
@@ -1369,7 +1373,7 @@ function ProviderCard({ providerId }: { providerId: string }) {
           )}
         </div>
 
-        {hasKey && (
+        {usable && (
           <div className="flex gap-2">
             <button
               onClick={handleTest}
@@ -1383,20 +1387,28 @@ function ProviderCard({ providerId }: { providerId: string }) {
             >
               {testing ? <RefreshCw size={11} className="animate-spin" /> : 'Test'}
             </button>
-            <button
-              onClick={handleDeleteKey}
-              className="font-sans text-xs px-2 py-1 rounded-sm cursor-pointer"
-              style={{
-                background: 'transparent',
-                border:     '1px solid color-mix(in srgb, var(--danger) 19%, transparent)',
-                color:      'var(--danger)',
-              }}
-            >
-              Remove
-            </button>
+            {hasKey && (
+              <button
+                onClick={handleDeleteKey}
+                className="font-sans text-xs px-2 py-1 rounded-sm cursor-pointer"
+                style={{
+                  background: 'transparent',
+                  border:     '1px solid color-mix(in srgb, var(--danger) 19%, transparent)',
+                  color:      'var(--danger)',
+                }}
+              >
+                Remove
+              </button>
+            )}
           </div>
         )}
       </div>
+
+      {keyless && (
+        <div className="font-sans text-xs" style={{ color: 'var(--text-3)' }}>
+          Uses your signed-in Claude Code CLI (<code>claude auth login</code>). No key is stored. Test checks the sign-in.
+        </div>
+      )}
 
       {/* Test result */}
       {testResult && (
@@ -1413,7 +1425,7 @@ function ProviderCard({ providerId }: { providerId: string }) {
       )}
 
       {/* API Key input */}
-      {!hasKey && (
+      {!usable && (
         <div className="flex gap-2 items-center">
           <div className="flex-1 flex items-center relative">
             <input
@@ -1454,7 +1466,7 @@ function ProviderCard({ providerId }: { providerId: string }) {
       )}
 
       {/* Model selector */}
-      {hasKey && provider.models.length > 0 && (
+      {usable && provider.models.length > 0 && (
         <div>
           <div
             className="font-sans text-xs mb-1.5"

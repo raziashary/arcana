@@ -19,7 +19,12 @@
 /// mismatch sends the request — and the user's key — to a vendor they never
 /// chose.
 pub fn provider_for_model(model: &str) -> Option<&'static str> {
-    if model.starts_with("claude") {
+    // Before the bare `claude` prefix: `claude-cli/…` ids run on the local
+    // Claude Code CLI (D-032), and sending one to the Anthropic API would ask
+    // for a key the user never stored and a model id the API does not serve.
+    if model.starts_with(super::claude_cli::MODEL_PREFIX) {
+        Some(super::claude_cli::PROVIDER_ID)
+    } else if model.starts_with("claude") {
         Some("anthropic")
     } else if model.starts_with("gpt-") || model.starts_with("o1-") || model.starts_with("o3") {
         Some("openai")
@@ -67,9 +72,21 @@ mod tests {
             "gpt-5.4-mini",
             "gpt-5.4-nano",
             "qwen/qwen3.8-27b",
+            "claude-cli/claude-haiku-5-5",
         ] {
             assert!(provider_for_model(m).is_some(), "{m} does not route");
         }
+    }
+
+    #[test]
+    fn cli_ids_route_to_the_cli_not_the_anthropic_api() {
+        assert_eq!(
+            provider_for_model("claude-cli/claude-haiku-5-5"),
+            Some("claude-cli")
+        );
+        assert_eq!(provider_for_model("claude-haiku-5-5"), Some("anthropic"));
+        // Only the slash form is the CLI's id space.
+        assert_eq!(provider_for_model("claude-cli-haiku"), Some("anthropic"));
     }
 
     #[test]

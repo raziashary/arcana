@@ -158,6 +158,14 @@ pub async fn set_provider_key(provider: String, api_key: String) -> Result<Vault
 
     #[cfg(not(feature = "e2e-ipc-receipt"))]
     {
+        // A keyless provider (D-032) has nothing to store; a key kept under its
+        // id would be an orphan no call ever reads.
+        if !arcana_core::provider::factory::requires_key(&provider) {
+            return Err(crate::errors::ArcanaError::Vault(
+                "This provider uses your signed-in Claude Code CLI; Arcana stores no key for it."
+                    .into(),
+            ));
+        }
         let trimmed = api_key.trim().to_string();
         if trimmed.is_empty() {
             return Err(crate::errors::ArcanaError::Vault(

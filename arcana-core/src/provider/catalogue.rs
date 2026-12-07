@@ -248,6 +248,32 @@ pub const CATALOGUE: &[CatalogueEntry] = &[
         parallel_tools: false,
         cache: CacheSupport::None,
     },
+    // ── Claude CLI (D-032) ───────────────────────────────────────────────────
+    //
+    // Haiku 5.5 through the signed-in Claude Code CLI. The CLI reports a
+    // 1,000,000-token window and 128,000 output tokens for it (measured
+    // 2026-12-07). The window is set to 200K on purpose: the daily cap
+    // reserves the whole window at the input rate on every call, and each
+    // step re-sends the full transcript, so compacting earlier keeps steps
+    // cheap to reserve and quick to run.
+    //
+    // `parallel_tools: false` — calls are prompted, one block each, and the
+    // engine runs them as a batch anyway; no native parallel-call field
+    // exists to claim. `cache: None` — the CLI caches on its own, outside
+    // Arcana's control, and its cache tokens are still priced from usage.
+    // `reasoning: false` — no thinking setting reaches the CLI. `vision:
+    // false` — images are not passed through.
+    CatalogueEntry {
+        id: "claude-cli/claude-haiku-5-5",
+        display_name: "Claude Haiku 5.5 (CLI)",
+        provider: "claude-cli",
+        context_window: 200_000,
+        max_output: 128_000,
+        vision: false,
+        reasoning: false,
+        parallel_tools: false,
+        cache: CacheSupport::None,
+    },
 ];
 
 /// Models offered without a verified price.
@@ -526,9 +552,11 @@ mod tests {
         // One: `qwen/qwen3.8-27b` is the only self-serve Qwen 3.8 id Groq
         // lists, and it is the successor to the deprecated qwen3.6-27b.
         assert_eq!(models_for("groq").len(), 1);
+        // One: Haiku 5.5 through the signed-in Claude Code CLI (D-032).
+        assert_eq!(models_for("claude-cli").len(), 1);
         assert_eq!(models_for("nonexistent").len(), 0);
         // And every ModelInfo carries a real window, not a zero.
-        for p in ["google", "anthropic", "openai", "groq"] {
+        for p in ["google", "anthropic", "openai", "groq", "claude-cli"] {
             for m in models_for(p) {
                 assert!(m.context_window > 0, "{} has no context window", m.id);
                 assert!(!m.name.is_empty(), "{} has no display name", m.id);

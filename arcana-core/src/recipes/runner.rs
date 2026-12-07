@@ -37,7 +37,6 @@ use crate::recipes::types::RecipePermissionMode;
 use crate::session::manager::SessionManager;
 use crate::state::lock::LockTolerant;
 use crate::state::AppState;
-use crate::vault::keychain::{provider_key, VaultManager};
 
 /// A recipe that is scheduled AND asks for prompts, described.
 ///
@@ -236,7 +235,7 @@ where
 /// three provider ids and therefore refused providers the factory (and the
 /// user's settings) support — `groq` among them.
 fn build_worker_provider(provider_id: &str) -> Result<Arc<dyn Provider>> {
-    let api_key = VaultManager::get(&provider_key(provider_id))?.ok_or_else(|| {
+    let api_key = crate::provider::factory::stored_credential(provider_id)?.ok_or_else(|| {
         ArcanaError::Agent(format!(
             "No API key stored for provider '{provider_id}' — set it in Settings"
         ))

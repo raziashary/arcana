@@ -5,6 +5,7 @@
 pub mod anthropic;
 pub mod capped;
 pub mod catalogue;
+pub mod claude_cli;
 pub mod factory;
 pub mod google;
 pub mod groq;
