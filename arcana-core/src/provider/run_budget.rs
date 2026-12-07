@@ -648,6 +648,124 @@ mod tests {
         assert_eq!(ledger.snapshot().used, 70);
     }
 
+    /// A provider with no token count of its own (the Claude CLI, Anthropic,
+    /// OpenAI, Groq): it keeps the trait's default input bound.
+    struct NoCountProvider {
+        calls: AtomicUsize,
+    }
+
+    #[async_trait]
+    impl Provider for NoCountProvider {
+        fn id(&self) -> &str {
+            "no-count"
+        }
+        fn name(&self) -> &str {
+            "No token count"
+        }
+        fn models(&self) -> Vec<ModelInfo> {
+            vec![ModelInfo {
+                id: "fake-model".into(),
+                name: "Fake".into(),
+                context_window: 200_000,
+                supports_vision: false,
+                supports_thinking: false,
+                cost_in_per_1m: 0.0,
+                cost_out_per_1m: 0.0,
+            }]
+        }
+        async fn complete(&self, request: CompletionRequest) -> Result<CompletionResponse> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            Ok(CompletionResponse {
+                message_id: "no-count".into(),
+                content: vec![],
+                stop_reason: "stop".into(),
+                usage: Usage {
+                    input: 21_000,
+                    output: 500,
+                    ..Usage::default()
+                },
+                model: request.model,
+            })
+        }
+        async fn stream(&self, _request: CompletionRequest) -> Result<StreamResult> {
+            unreachable!("these tests use complete")
+        }
+        async fn test_connection(&self) -> Result<ProviderStatus> {
+            Ok(ProviderStatus::Connected)
+        }
+    }
+
+    fn request_with_system(bytes: usize, max_tokens: u32) -> CompletionRequest {
+        CompletionRequest {
+            system: Some("x".repeat(bytes)),
+            ..request(max_tokens)
+        }
+    }
+
+    #[tokio::test]
+    async fn a_supervisor_sized_request_fits_its_cap_without_a_token_count() {
+        // The logged failure: a Supervisor run (50K cap, 6,144 output) on a
+        // 200K-window model reserved the whole window and was denied before
+        // it started. A ~21K-token prompt is about 63 KB.
+        let provider = Arc::new(NoCountProvider {
+            calls: AtomicUsize::new(0),
+        });
+        let ledger = RunTokenLedger::new(Some(50_000));
+        let wrapped = RunTokenBudgetProvider::wrap(provider.clone(), Arc::clone(&ledger));
+        wrapped
+            .complete(request_with_system(63_000, 6_144))
+            .await
+            .expect("the run fits its cap");
+        assert_eq!(provider.calls.load(Ordering::SeqCst), 1);
+        assert_eq!(ledger.snapshot().used, 21_500, "settled to reported usage");
+        assert_eq!(ledger.snapshot().reserved, 0);
+    }
+
+    #[tokio::test]
+    async fn the_default_bound_estimates_from_the_request_and_stops_at_the_window() {
+        let provider = NoCountProvider {
+            calls: AtomicUsize::new(0),
+        };
+        let small = provider
+            .input_token_upper_bound(&request_with_system(30_000, 10))
+            .await
+            .expect("known model");
+        assert!(
+            (10_000..=13_000).contains(&small),
+            "30 KB is estimated at about 10K tokens plus the margin: {small}"
+        );
+        let bigger = provider
+            .input_token_upper_bound(&request_with_system(60_000, 10))
+            .await
+            .expect("known model");
+        assert!(bigger > small, "a larger request reserves more");
+        let huge = provider
+            .input_token_upper_bound(&request_with_system(5_000_000, 10))
+            .await
+            .expect("known model");
+        assert_eq!(huge, 200_000, "never more than the context window");
+
+        let unknown = CompletionRequest {
+            model: "not-offered".into(),
+            ..request(10)
+        };
+        assert!(provider.input_token_upper_bound(&unknown).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn an_estimate_over_the_cap_is_still_denied_before_dispatch() {
+        let provider = Arc::new(NoCountProvider {
+            calls: AtomicUsize::new(0),
+        });
+        let wrapped =
+            RunTokenBudgetProvider::wrap(provider.clone(), RunTokenLedger::new(Some(50_000)));
+        assert!(wrapped
+            .complete(request_with_system(150_000, 6_144))
+            .await
+            .is_err());
+        assert_eq!(provider.calls.load(Ordering::SeqCst), 0);
+    }
+
     #[tokio::test]
     async fn dropped_stream_keeps_its_full_reservation_charged() {
         let provider = Arc::new(FakeProvider {

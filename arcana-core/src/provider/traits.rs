@@ -10,6 +10,27 @@ use std::pin::Pin;
 
 pub type StreamResult = Pin<Box<dyn Stream<Item = Result<StreamChunk>> + Send>>;
 
+/// Bytes of serialized request per estimated token. Claude, GPT and Llama
+/// tokenizers average 3.5 to 4 characters of English or code per token, and
+/// JSON escaping only adds bytes, so dividing by 3 errs high for typical
+/// prompts.
+const ESTIMATE_BYTES_PER_TOKEN: u64 = 3;
+/// Added to every estimate for what the serialized request does not show:
+/// provider framing, role markers, and the tool protocol the Claude CLI
+/// adapter adds to the system prompt.
+const ESTIMATE_MARGIN_TOKENS: u64 = 2_048;
+
+/// Estimated input tokens for `request`, from the size of its serialized form
+/// (system prompt, messages and tool schemas). See
+/// [`Provider::input_token_upper_bound`] for where it is used and what it is
+/// not.
+pub fn estimate_input_tokens(request: &CompletionRequest) -> u64 {
+    let bytes = serde_json::to_vec(request).map_or(u64::MAX, |body| body.len() as u64);
+    bytes
+        .div_ceil(ESTIMATE_BYTES_PER_TOKEN)
+        .saturating_add(ESTIMATE_MARGIN_TOKENS)
+}
+
 #[async_trait]
 pub trait Provider: Send + Sync {
     /// Provider identifier (e.g. "anthropic", "openai")
@@ -36,12 +57,23 @@ pub trait Provider: Send + Sync {
         super::catalogue::capabilities_for(model)
     }
 
-    /// Return a safe upper bound for the input tokens in this exact request.
-    /// Providers with an authoritative tokenizer should override this. The
-    /// default reserves the model's entire known context window, which is
-    /// conservative but may deny a request under a smaller run budget.
+    /// The input tokens the run-token budget reserves for this exact request.
+    ///
+    /// Providers with an authoritative token count (Google's `countTokens`)
+    /// override this and return that count. The default is an **estimate**,
+    /// not a guaranteed bound: [`estimate_input_tokens`] of the serialized
+    /// request, never more than the model's context window. The run ledger
+    /// settles every reservation to the usage the provider reports, so an
+    /// estimate that is low lets one call overshoot the run cap by its error,
+    /// never more.
+    ///
+    /// It used to reserve the whole context window. Under the fleet's run
+    /// caps (Supervisor 50K, worker 100K) that denied every recipe run on a
+    /// provider without a count API before it started (D-033). The daily spend
+    /// cap does not use this: it still prices the whole window.
     async fn input_token_upper_bound(&self, request: &CompletionRequest) -> Result<u64> {
-        self.models()
+        let window = self
+            .models()
             .into_iter()
             .find(|model| model.id == request.model)
             .map(|model| u64::from(model.context_window))
@@ -51,7 +83,8 @@ pub trait Provider: Send + Sync {
                     "run-token preflight cannot establish a safe input bound for this model"
                         .to_string(),
                 )
-            })
+            })?;
+        Ok(estimate_input_tokens(request).min(window))
     }
 
     /// Non-streaming completion — used for short tasks, testing
