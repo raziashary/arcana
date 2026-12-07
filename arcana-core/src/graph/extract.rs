@@ -124,6 +124,15 @@ pub struct ExtractionResult {
 
 // ── Utility Functions ──────────────────────────────────────────────────────
 
+/// Up to `TEST_MARKER_WINDOW` bytes of `source` before `off`, used to spot a test
+/// attribute (`#[test]`, `@Test`) above a function. The start is moved forward to a
+/// char boundary, so a multi-byte character (a `─` rule in a comment) cannot make
+/// the slice panic.
+fn text_before(source: &str, off: usize) -> &str {
+    const TEST_MARKER_WINDOW: usize = 120;
+    &source[source.ceil_char_boundary(off.saturating_sub(TEST_MARKER_WINDOW))..off]
+}
+
 pub fn make_id(parts: &[&str]) -> String {
     let joined = parts.join("_");
     let normalized = regex::Regex::new(r"[^a-zA-Z0-9]+")
@@ -898,7 +907,7 @@ fn extract_rust(
         let name = cap.get(1).unwrap().as_str();
         let off = cap.get(0).unwrap().start();
         let line = line_of(off);
-        let window = &source_str[off.saturating_sub(120)..off];
+        let window = text_before(source_str, off);
         let is_test = is_test_file || window.contains("#[test]") || name.starts_with("test_");
         let qname = format!("{}::{}", file_path, name);
         result.nodes.push(NodeInfo {
@@ -1518,7 +1527,7 @@ fn extract_java(path: &Path, source: &[u8], file_hash: &str) -> Result<Extractio
         }
         let off = cap.get(0).unwrap().start();
         let line = line_of(off);
-        let window = &source_str[off.saturating_sub(120)..off];
+        let window = text_before(source_str, off);
         let is_test = is_test_file || window.contains("@Test") || name.starts_with("test");
         let qname = format!("{}::{}", file_path, name);
         result.nodes.push(NodeInfo {
@@ -2115,7 +2124,7 @@ fn extract_php(path: &Path, source: &[u8], file_hash: &str) -> Result<Extraction
         let name = cap.get(1).unwrap().as_str();
         let off = cap.get(0).unwrap().start();
         let line = line_of(off);
-        let window = &source_str[off.saturating_sub(120)..off];
+        let window = text_before(source_str, off);
         let is_test = is_test_file
             || window.contains("@test")
             || window.contains("@Test")
@@ -2322,7 +2331,7 @@ fn extract_kotlin(path: &Path, source: &[u8], file_hash: &str) -> Result<Extract
         let name = cap.get(1).unwrap().as_str();
         let off = cap.get(0).unwrap().start();
         let line = line_of(off);
-        let window = &source_str[off.saturating_sub(120)..off];
+        let window = text_before(source_str, off);
         let is_test = is_test_file || window.contains("@Test") || name.starts_with("test");
         let qname = format!("{}::{}", file_path, name);
         result.nodes.push(NodeInfo {
@@ -2752,4 +2761,55 @@ fn extract_bash(path: &Path, source: &[u8], file_hash: &str) -> Result<Extractio
     }
 
     Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A file whose comment rule of `─` (3 bytes each) sits so that 120 bytes
+    /// before a `fn` lands inside a character. Slicing by raw byte offset
+    /// panicked here and dropped every such file from the graph.
+    fn rule_then_fn() -> String {
+        let mut source = String::from("#[test]\n// ");
+        source.push_str(&"─".repeat(60));
+        source.push_str("\nfn tally_counts_words() {}\n");
+        source
+    }
+
+    #[test]
+    fn a_multi_byte_comment_before_a_function_does_not_panic() {
+        let source = rule_then_fn();
+        let off = source.find("fn tally").unwrap();
+        assert!(
+            !source.is_char_boundary(off - 120),
+            "the fixture must put the 120-byte window start inside a character"
+        );
+
+        let result = extract_rust(
+            Path::new("src/lib.rs"),
+            source.as_bytes(),
+            "hash",
+            Path::new("."),
+        )
+        .expect("extraction succeeds");
+        let node = result
+            .nodes
+            .iter()
+            .find(|node| node.name == "tally_counts_words")
+            .expect("the function is extracted");
+        assert!(
+            matches!(node.kind, NodeKind::Function),
+            "a #[test] 180+ bytes above is outside the window"
+        );
+    }
+
+    #[test]
+    fn text_before_keeps_whole_characters_and_the_test_marker() {
+        let source = format!("{}#[test]\nfn f() {{}}", "─".repeat(50));
+        let off = source.find("fn f").unwrap();
+        let window = text_before(&source, off);
+        assert!(window.len() <= 120 && window.ends_with("#[test]\n"));
+        assert_eq!(text_before("fn f", 0), "");
+    }
 }
