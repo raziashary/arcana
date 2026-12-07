@@ -499,7 +499,7 @@ Found by running the fleet on `claude-cli` for the first time. Every recipe run 
 - **What it gives up.** It is an estimate, not a bound. A prompt that tokenizes at fewer than 3 bytes per token beyond the margin lets one call overshoot a run cap by the error; the next reservation sees the settled total. The daily spend cap is unchanged and still prices the whole window.
 - **Proof.** Three new `run_budget` tests: the logged Supervisor case (63 KB prompt, 50K cap, 200K window) now dispatches and settles to reported usage; the estimate grows with the request and stops at the window; an estimate over the cap is still denied before dispatch. The first two fail with the old default.
 
-## D-034 · A default fleet run cap admits its own turn limit — 2026-12-07, mine (Razi delegated the call; awaiting ratification)
+## D-034 · A default fleet run cap admits its own turn limit — 2026-12-07, mine (Razi delegated the call; ratified by Razi 2026-12-08)
 
 Found re-recording the fleet after D-033. The Supervisor's first call now dispatched and settled to 24,398 tokens of reported usage (23,675 of it cache reads), and its second call was denied: 24,398 used + a 24,461-token estimate + 6,144 output = 55,003 over the 50K cap. The estimate was right; the cap was not. Every call re-sends the role's context (system prompt, tool schemas, board, then the work so far), and run caps count cached input, so a 50K Supervisor cap allowed two calls against a 10-turn limit. The archived Gemini runs of 2026-10-03/04 at 50K, 75K, 100K and 150K all stopped on the cap or the provider quota before the Supervisor created a child task, so no default-cap run ever reached a worker.
 
@@ -510,7 +510,7 @@ Found re-recording the fleet after D-033. The Supervisor's first call now dispat
 - **Still open (backlog).** Because a claimed task is bounded by the smaller of the worker default and its own cap, a Supervisor `set_task_budget` resolution can never lift a task past the worker defaults, although the Supervisor's instructions describe raising caps above recorded usage.
 - **Proof.** `budget::a_default_run_cap_admits_its_own_turn_limit` replays the logged Supervisor call for every turn of both default runs and the logged worker case (596,737 used, then 46,429 reserved). It fails at the old caps (checked by cutting the per-call figure to 5K, which denies the Supervisor's second call). Live run: see the status snapshot.
 
-## D-035 · QC agents are not offered `bash` — 2026-12-08, mine (Razi delegated the call; awaiting ratification)
+## D-035 · QC agents are not offered `bash` — 2026-12-08, mine (Razi delegated the call; ratified by Razi 2026-12-08)
 
 Found in the first full fleet run on `claude-cli`. A QC review subagent (`subagent-qc-dispatcher-…`, role `qc-agent`) called `bash`. `bash` asks for a per-call approval even in Autonomous mode (`tool_executor::autonomous_bash_requires_permission_before_shell_execution`), and the frontend shows prompts only for the open chat session, so nobody saw it: the review stalled for 300 s and the call was refused (logged twice on 2026-12-07, at 16:16 and 18:33 UTC). W9 had withheld `bash` from default workers and their subagents for this reason and left QC with it only because QC was outside that change.
 
@@ -518,7 +518,7 @@ Found in the first full fleet run on `claude-cli`. A QC review subagent (`subage
 - **Not changed.** The Supervisor keeps `bash`, because the interactive assistant runs with the same role (backlog, D-033 entry); its recipe runs can still stall on a `bash` prompt. Surfacing background prompts in the UI is the other half and is not done.
 - **Proof.** `withheld_tools_tests` now requires `bash` to be withheld from children of `qc-agent` and `qc-dispatcher`, and fails when the QC clause is removed (checked).
 
-## D-036 · A QC reviewer may run the tests of the task it reviews — 2026-12-08, mine (Razi delegated the call; awaiting ratification)
+## D-036 · A QC reviewer may run the tests of the task it reviews — 2026-12-08, mine (Razi delegated the call; ratified by Razi 2026-12-08)
 
 Found in the same run as D-035. The QC reviewer protocol requires "Run cargo test (Rust) OR pytest (Python). All tests must pass" and named `bash` for it. `bash` needs a prompt nobody can answer (D-035), and `project_command` refused the reviewer because it needs an in-progress task claimed by the caller's own role (`ToolContext::require_current_task_claim`), which a reviewer never holds. So no reviewer could run a test: the task #8 reviewer read the files, was refused, and stopped without a verdict, and both tasks stayed in `qc_review`. No earlier fleet run reached QC, so this was never exercised.
 
