@@ -50,6 +50,24 @@ impl BudgetExceededReason {
 
 // ── Preset Constructors ───────────────────────────────────────────────────────
 
+/// Tokens one Supervisor call counts against its run's token cap: its context
+/// (system prompt, tool schemas and board, about 25K tokens, measured on
+/// 2026-12-07) plus its 6,144-token output limit. The context barely grows
+/// within a run.
+///
+/// Every call re-sends the context and the cap counts cached input too, so a
+/// default cap is the turn cap times the per-call figure. A smaller cap ended
+/// every Supervisor run after two calls, before it could assign anything
+/// (D-034). The dollar cap stays the spend limit.
+pub const SUPERVISOR_CALL_TOKENS: u64 = 32_000;
+
+/// The same for a worker call. A worker's context grows as it reads files and
+/// runs commands: on 2026-12-07 a `claude-cli` worker reached about 38K tokens
+/// of input by its 17th turn, plus the 8,192-token output limit. Once a worker
+/// claims a task these caps bound the task's whole life, so a smaller figure
+/// stops ordinary tasks before their turn limit (D-034).
+pub const WORKER_CALL_TOKENS: u64 = 48_000;
+
 impl TaskBudget {
     /// Combine task-specific caps with a worker's run cap. The stricter finite
     /// value wins, and a missing task cap leaves the worker cap unchanged.
@@ -79,19 +97,23 @@ impl TaskBudget {
         }
     }
 
+    /// A worker run: 20 turns, $0.50, and tokens for every one of those turns
+    /// (see [`WORKER_CALL_TOKENS`]).
     pub fn default_worker() -> Self {
-        Self {
-            max_tokens: Some(100_000),
-            max_usd: Some(0.50),
-            max_turns: Some(20),
-        }
+        Self::fleet_run(20, 0.50, WORKER_CALL_TOKENS)
     }
 
+    /// A Supervisor run: 10 turns, $0.25, and tokens for every one of those
+    /// turns (see [`SUPERVISOR_CALL_TOKENS`]).
     pub fn default_supervisor() -> Self {
+        Self::fleet_run(10, 0.25, SUPERVISOR_CALL_TOKENS)
+    }
+
+    fn fleet_run(max_turns: u32, max_usd: f64, call_tokens: u64) -> Self {
         Self {
-            max_tokens: Some(50_000),
-            max_usd: Some(0.25),
-            max_turns: Some(10),
+            max_tokens: Some(u64::from(max_turns) * call_tokens),
+            max_usd: Some(max_usd),
+            max_turns: Some(max_turns),
         }
     }
 
@@ -199,13 +221,46 @@ mod budget_enforcement_tests {
     fn each_limit_stops_independently() {
         let b = TaskBudget::default_worker();
         assert!(matches!(
-            b.check(&spent(100_000, 0.0, 1)),
+            b.check(&spent(b.max_tokens.unwrap(), 0.0, 1)),
             Some(BudgetExceededReason::TokenLimitReached)
         ));
         assert!(matches!(
             b.check(&spent(0, 0.0, 20)),
             Some(BudgetExceededReason::TurnLimitReached)
         ));
+    }
+
+    #[test]
+    fn a_default_run_cap_admits_its_own_turn_limit() {
+        // Logged on 2026-12-07 with claude-cli: a Supervisor call reserves its
+        // ~24.5K-token input estimate plus its output limit and settles to
+        // ~24.4K of reported usage, almost all of it cached input. The old
+        // 50K cap denied the second call (55003/50000), so the Supervisor
+        // read the board and never assigned a task.
+        for (budget, output_limit) in [
+            (TaskBudget::default_supervisor(), 6_144),
+            (TaskBudget::default_worker(), 8_192),
+        ] {
+            let ledger = run_tokens::RunTokenLedger::new(budget.max_tokens);
+            for call in 1..=budget.max_turns.unwrap() {
+                let reservation = ledger
+                    .reserve(24_461 + output_limit)
+                    .unwrap_or_else(|error| panic!("call {call} was denied: {error}"));
+                reservation.settle(Some(24_398 + 1_000));
+            }
+        }
+
+        // Logged the same day: a worker task had used 596,737 tokens over 17
+        // turns when its next call reserved 46,429 more (a ~38K-token input
+        // estimate plus 8,192 output). A 640K cap denied it (643166/640000)
+        // three turns short of the task's turn limit.
+        let worker = TaskBudget::default_worker();
+        let ledger = run_tokens::RunTokenLedger::new(worker.max_tokens);
+        ledger.raise_used_floor(596_737);
+        assert!(
+            ledger.reserve(46_429).is_ok(),
+            "a worker's 18th call must fit its run cap"
+        );
     }
 
     #[test]
