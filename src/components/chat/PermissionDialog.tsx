@@ -20,14 +20,19 @@ export default function InlinePermissionCard() {
   if (!pendingPermission) return null
 
   const respond = async (response: 'allow' | 'deny' | 'allow_always') => {
+    const answered = pendingPermission.callId
     try {
-      await invoke('respond_to_permission', {
-        callId:   pendingPermission.callId,
-        response,
-      })
+      await invoke('respond_to_permission', { callId: answered, response })
     } finally {
-      // Clear card and resume streaming
-      useAgentStore.setState({ pendingPermission: null, isStreaming: true })
+      // Clear only the prompt this click answered. When a reply holds two
+      // approvable calls, the backend asks for the second as soon as the first
+      // is answered, often before this await returns; clearing blindly wiped
+      // that prompt and the call was refused when it timed out.
+      useAgentStore.setState(s =>
+        s.pendingPermission?.callId === answered
+          ? { pendingPermission: null, isStreaming: true }
+          : {},
+      )
     }
   }
 
